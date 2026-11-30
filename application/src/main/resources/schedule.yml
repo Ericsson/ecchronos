@@ -96,3 +96,14 @@ keyspaces:
 ##                 datacenters. size_target does not apply. See repair_type in ecc.yml for when to use it.
 ##
 #      repair_type: vnode
+##
+## The datacenters a repair of repair_type all_replicated_ranges involves, besides the datacenter of the node that runs
+## the repair, which is always involved. Either a list of datacenter names, or a number of datacenters that are selected
+## at random for each repair among the datacenters the table is replicated to. At most one of them can be set, and only
+## for repair_type all_replicated_ranges. Without them every datacenter the table is replicated to is involved. See
+## repair_type in ecc.yml for more. Repairs that are run on demand do not use these settings, they use the ones in
+## ecc.yml, or the ones the request gives.
+##
+#      datacenters:
+#        - datacenter2
+#      random_datacenters: 1

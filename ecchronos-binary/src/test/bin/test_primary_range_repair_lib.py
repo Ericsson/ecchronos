@@ -560,3 +560,27 @@ def test_participants_of_is_every_address_that_took_part():
 
     assert lib.participants_of(rows) == {"172.24.0.2", "172.24.0.3", "172.24.0.4"}
     assert lib.participants_of([]) == set()
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("datacenter1", {"datacenter1"}),
+        ("datacenter1,datacenter2", {"datacenter1", "datacenter2"}),
+        ("datacenter1, datacenter2", {"datacenter1", "datacenter2"}),
+        ("[datacenter2, datacenter1]", {"datacenter1", "datacenter2"}),
+        ("", None),
+        ("  ", None),
+        (None, None),
+    ],
+)
+def test_data_centers_of_reads_the_datacenters_option(value, expected):
+    options = {"primaryRange": "false"}
+    if value is not None:
+        options["dataCenters"] = value
+
+    assert lib.data_centers_of({"options": options}) == expected
+
+
+def test_data_centers_of_a_repair_without_options_is_every_datacenter():
+    assert lib.data_centers_of({"options": {}}) is None

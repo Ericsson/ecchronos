@@ -39,6 +39,9 @@ datacenter2. What the test shows, in order:
   * the repair needs the table lock and the lock of every datacenter, also the datacenter of the other nodes than the
     coordinator: it does not complete while the test holds any one of them, and completes once the lock is released.
     These are the locks of PRIMARY_RANGE, which this type shares
+  * an on-demand repair can choose its datacenters: --random_datacenters 0 repairs the datacenter of the coordinator
+    only, Cassandra gets that as the dataCenters option, no node of the other datacenter takes part and its lock is not
+    needed; --datacenters adds the listed ones, and a name that is not a datacenter is left out
 
 The locks are held by the test itself, in ecchronos.lock, the way another ecChronos instance would hold them. Locks
 only exist while a repair runs, so watching the lock table could never prove which locks a repair takes.
@@ -56,7 +59,7 @@ import pytest
 import global_variables as global_vars
 import incremental_repair_lib as irl
 import primary_range_repair_lib as lib
-from conftest import get_repairs_json, run_repair_json
+from conftest import get_repairs_json, run_ecctool, run_repair_json
 from ecc_config import EcchronosConfig
 
 logger = logging.getLogger(__name__)
@@ -90,8 +93,6 @@ CYCLE_TIMEOUT_SECONDS = 900
 ON_DEMAND_TIMEOUT_SECONDS = 900
 HISTORY_TIMEOUT_SECONDS = 180
 POLL_INTERVAL_SECONDS = 10
-# Session ids are created on the node that coordinates, so a little room is left for clocks that differ.
-CLOCK_MARGIN_MS = 5_000
 
 # While a lock is held, the on-demand repair is watched for as long as the repair needed to complete unhindered, but at
 # least MIN and at most MAX seconds.
@@ -323,12 +324,14 @@ def _hold_locks(cluster, resources, holder, ttl_seconds, require_all=True):
 # --- on-demand repairs --------------------------------------------------------------
 
 
-def _start_on_demand_repair(node_id=None):
-    """Run an all replicated ranges repair of the test table, on one node or, without node_id, on every node. Returns
-    the job ids."""
+def _start_on_demand_repair(node_id=None, extra_args=()):
+    """Run an all replicated ranges repair of the test table, on one node or, without node_id, on every node, with
+    extra_args such as the datacenters to repair. Returns the job ids."""
     target = ["--node", node_id] if node_id else ["--all"]
     created = run_repair_json(
-        ["--keyspace", KEYSPACE, "--table", TABLE, "--repair_type", "all_replicated_ranges"] + target,
+        ["--keyspace", KEYSPACE, "--table", TABLE, "--repair_type", "all_replicated_ranges"]
+        + target
+        + list(extra_args),
         container_name=CONTAINER_NAME,
     )
     irl.assert_all_repair_type(created, REPAIR_TYPE, "on-demand repair", KEYSPACE, TABLE)
@@ -405,6 +408,55 @@ def _repair_is_blocked_by(cluster, resource):
         _release_locks(cluster, [resource], holder)
     elapsed = _wait_for_completion(job_ids)
     logger.info("The repair completed %.0fs after %s was released", elapsed, resource)
+
+
+def _repair_of_the_coordinator(cluster, extra_args):
+    """Run an on-demand repair of the coordinator with extra_args, wait until it has completed and Cassandra has
+    recorded every range of the table as repaired by it. Returns the repairs Cassandra recorded for it and the rows of
+    their sessions.
+
+    The repairs of this request are the ones that were not in the history before it was made. A window of time is not
+    enough: the repair of the test before can have started within the margin left for clocks, and it repairs every
+    range too, so it would be taken for this one."""
+    address = _STATE["coordinator"]["address"]
+    before, _ = _cassandra_repairs(cluster)
+    earlier = {repair["parent_id"] for repair in before}
+
+    job_ids = _start_on_demand_repair(_STATE["coordinator"]["host_id"], extra_args)
+    _wait_for_completion(job_ids)
+
+    def every_range_repaired():
+        repairs, sessions = _cassandra_repairs(cluster)
+        new = [r for r in repairs if r["parent_id"] not in earlier and r["coordinator"] == address]
+        repaired = lib.repaired_ranges_by_coordinator(new).get(address, set())
+        missing = lib.missing_ranges(_STATE["ranges"], repaired)
+        if missing:
+            logger.info("%s has not repaired %s of %s ranges yet", address, len(missing), len(_STATE["ranges"]))
+            return None
+        return new, sessions
+
+    new, sessions = _wait_until(every_range_repaired, HISTORY_TIMEOUT_SECONDS, "the node to have repaired every range")
+    wrong = lib.repairs_not_started_as(new, primaryRange="false", incremental="false")
+    assert not wrong, f"Repairs started with other options: {[(k, v) for _, k, v in wrong]}"
+    ids = {repair["parent_id"] for repair in new}
+    return new, [row for row in sessions if row["parent_id"] in ids]
+
+
+def _assert_repaired_datacenters(repairs, sessions, expected):
+    """Cassandra was asked to repair exactly the datacenters expected, and only nodes of those took part."""
+    for repair in repairs:
+        assert (
+            lib.data_centers_of(repair) == expected
+        ), f"Repair {repair['parent_id']} had dataCenters {repair['options'].get('dataCenters')!r}, expected {expected}"
+    taking_part = lib.participants_of(sessions)
+    outside = {
+        address
+        for datacenter in set(DATACENTERS) - expected
+        for address in lib.addresses_in(_STATE["nodes"], datacenter)
+        if address in taking_part
+    }
+    assert not outside, f"Nodes of datacenters outside {expected} took part: {sorted(outside)}"
+    return taking_part
 
 
 # ==================================================================================
@@ -573,14 +625,16 @@ def test_one_node_repairs_every_range_and_involves_the_other_datacenter(install_
     coordinator = _STATE["coordinator"]
     address = coordinator["address"]
     other_datacenter = lib.addresses_in(_STATE["nodes"], DC2)
-    started_ms = int(time.time() * 1000) - CLOCK_MARGIN_MS
+    # The repairs of this request are the ones that were not in the history before it, see _repair_of_the_coordinator.
+    before, _ = _cassandra_repairs(cluster)
+    earlier = {repair["parent_id"] for repair in before}
 
     job_ids = _start_on_demand_repair(coordinator["host_id"])
     _STATE["unblocked_seconds"] = _wait_for_completion(job_ids)
 
     def every_range_repaired():
         repairs, sessions = _cassandra_repairs(cluster)
-        new = [repair for repair in repairs if repair["started_ms"] >= started_ms]
+        new = [repair for repair in repairs if repair["parent_id"] not in earlier]
         repaired = lib.repaired_ranges_by_coordinator([r for r in new if r["coordinator"] == address]).get(
             address, set()
         )
@@ -653,3 +707,100 @@ def test_on_demand_repair_needs_the_lock_of_the_other_datacenter(install_cassand
     """The coordinator is in datacenter1, but the replicas in datacenter2 take part, so that datacenter is locked too."""
     resource = lib.primary_range_lock_resources(KEYSPACE, TABLE, DATACENTERS)[2]
     _repair_is_blocked_by(install_cassandra_cluster, resource)
+
+
+# ==================================================================================
+# Datacenters of an on-demand repair
+# ==================================================================================
+# The datacenters of the request replace the configuration. The test agent has none configured, so without them a repair
+# involves both datacenters, as test_one_node_repairs_every_range_and_involves_the_other_datacenter shows.
+
+
+@pytest.mark.dependency(name="arr_local_dc", depends=["arr_all_nodes"])
+def test_on_demand_repair_of_the_local_datacenter_only(install_cassandra_cluster):
+    """--random_datacenters 0 repairs the datacenter of the coordinator and nothing else: Cassandra got that one as the
+    dataCenters option, no node of the other datacenter took part, and every range was still repaired, since every node
+    of datacenter1 replicates all of them."""
+    repairs, sessions = _repair_of_the_coordinator(install_cassandra_cluster, ["--random_datacenters", "0"])
+
+    taking_part = _assert_repaired_datacenters(repairs, sessions, {DC1})
+
+    own = _STATE["coordinator"]["address"]
+    others = set(lib.addresses_in(_STATE["nodes"], DC1)) - {own}
+    assert (
+        others <= taking_part
+    ), f"The other nodes of {DC1}, {sorted(others)}, did not take part: {sorted(taking_part)}"
+
+
+@pytest.mark.dependency(name="arr_local_dc_lock", depends=["arr_local_dc"])
+def test_on_demand_repair_of_the_local_datacenter_does_not_need_the_lock_of_the_other_datacenter(
+    install_cassandra_cluster,
+):
+    """A repair only locks the datacenters it involves. With the lock of datacenter2 held, which blocks a repair of both
+    datacenters, see test_on_demand_repair_needs_the_lock_of_the_other_datacenter, a repair of datacenter1 completes."""
+    cluster = install_cassandra_cluster
+    resource = lib.primary_range_lock_resources(KEYSPACE, TABLE, DATACENTERS)[2]
+    holder = str(uuid.uuid4())
+    _hold_locks(cluster, [resource], holder, ttl_seconds=ON_DEMAND_TIMEOUT_SECONDS + LOCK_TTL_MARGIN_SECONDS)
+    try:
+        job_ids = _start_on_demand_repair(_STATE["coordinator"]["host_id"], ["--random_datacenters", "0"])
+        elapsed = _wait_for_completion(job_ids)
+    finally:
+        _release_locks(cluster, [resource], holder)
+    logger.info("The repair of %s completed in %.0fs while the lock of %s was held", DC1, elapsed, DC2)
+
+
+@pytest.mark.dependency(name="arr_listed_dc", depends=["arr_all_nodes"])
+def test_on_demand_repair_of_a_listed_datacenter(install_cassandra_cluster):
+    """--datacenters datacenter2 repairs datacenter2 besides the datacenter of the coordinator, which is always there:
+    Cassandra got both, and every range had a node of datacenter2 as participant."""
+    repairs, sessions = _repair_of_the_coordinator(install_cassandra_cluster, ["--datacenters", DC2])
+
+    taking_part = _assert_repaired_datacenters(repairs, sessions, {DC1, DC2})
+
+    other_datacenter = lib.addresses_in(_STATE["nodes"], DC2)
+    left_out = lib.rows_without_participant_in(sessions, other_datacenter)
+    assert not left_out, f"Sessions without a node of {DC2} as participant, {other_datacenter}: {left_out}"
+    assert set(other_datacenter) <= taking_part, f"Of the nodes of {DC2} only {taking_part} took part"
+
+
+@pytest.mark.dependency(name="arr_unknown_dc", depends=["arr_all_nodes"])
+def test_on_demand_repair_of_a_datacenter_that_does_not_exist_repairs_the_local_one(install_cassandra_cluster):
+    """A misspelled datacenter is left out and the repair is as for the local datacenter alone, instead of failing or
+    repairing something else."""
+    repairs, sessions = _repair_of_the_coordinator(install_cassandra_cluster, ["--datacenters", "no_such_datacenter"])
+
+    _assert_repaired_datacenters(repairs, sessions, {DC1})
+
+
+@pytest.mark.dependency(name="arr_dc_needs_type", depends=["arr_install_ecchronos"])
+def test_datacenters_need_the_all_replicated_ranges_repair_type():
+    """The agent refuses datacenters for another repair type, and for both kinds at once, with no job started."""
+    jobs_before = {
+        row["job_id"]
+        for row in get_repairs_json(
+            ["--keyspace", KEYSPACE, "--table", TABLE, "-c", "50"], container_name=CONTAINER_NAME
+        )
+    }
+    node = _STATE["coordinator"]["host_id"]
+    for repair_type in ("vnode", "primary_range", "incremental"):
+        for option in (["--datacenters", DC2], ["--random_datacenters", "1"]):
+            out, exit_code = run_ecctool(
+                ["run-repair", "--node", node, "--keyspace", KEYSPACE, "--table", TABLE, "--repair_type", repair_type]
+                + option,
+                container_name=CONTAINER_NAME,
+            )
+            assert exit_code != 0, f"{repair_type} {option} was accepted: {out!r}"
+    out, exit_code = run_ecctool(
+        ["run-repair", "--node", node, "--repair_type", "all_replicated_ranges"]
+        + ["--datacenters", DC2, "--random_datacenters", "1"],
+        container_name=CONTAINER_NAME,
+    )
+    assert exit_code != 0, f"Both kinds of datacenters were accepted: {out!r}"
+    jobs_after = {
+        row["job_id"]
+        for row in get_repairs_json(
+            ["--keyspace", KEYSPACE, "--table", TABLE, "-c", "50"], container_name=CONTAINER_NAME
+        )
+    }
+    assert jobs_after == jobs_before, f"Jobs were started: {jobs_after - jobs_before}"

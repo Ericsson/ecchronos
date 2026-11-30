@@ -14,6 +14,10 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.scheduler;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.locks.RepairLockType;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.IncrementalOnDemandRepairJob;
@@ -23,7 +27,9 @@ import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OngoingJob;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.SingleSessionOnDemandRepairJob;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.VnodeOnDemandRepairJob;
 import com.ericsson.bss.cassandra.ecchronos.core.jmx.DistributedJmxProxyFactory;
+import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.singlesession.ReplicatedRangesCoverage;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
+import com.ericsson.bss.cassandra.ecchronos.core.repair.config.DataCenterSelection;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
 import com.ericsson.bss.cassandra.ecchronos.core.state.RepairHistory;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
@@ -31,6 +37,7 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 import com.google.common.collect.ImmutableSet;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -44,6 +51,7 @@ import java.util.function.BiConsumer;
 
 import static com.ericsson.bss.cassandra.ecchronos.core.impl.table.MockTableReferenceFactory.tableReference;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -75,9 +83,21 @@ public class TestOnDemandRepairJobFactory
     private OnDemandRepairJobFactory myFactory;
     private final UUID myNodeId = UUID.randomUUID();
 
+    private final ListAppender<ILoggingEvent> myLogAppender = new ListAppender<>();
+    private final Logger myCoverageLogger = (Logger) org.slf4j.LoggerFactory.getLogger(ReplicatedRangesCoverage.class);
+
+    @After
+    public void detachLogAppender()
+    {
+        myCoverageLogger.detachAppender(myLogAppender);
+        myLogAppender.stop();
+    }
+
     @Before
     public void setup()
     {
+        myLogAppender.start();
+        myCoverageLogger.addAppender(myLogAppender);
         Map<UUID, Node> nodeMap = new HashMap<>();
         nodeMap.put(myNodeId, myNode);
         when(myOnDemandStatus.getNodes()).thenReturn(nodeMap);
@@ -145,6 +165,182 @@ public class TestOnDemandRepairJobFactory
 
         assertThat(job).isExactlyInstanceOf(SingleSessionOnDemandRepairJob.class);
         assertThat(job.getRepairConfiguration().getRepairType()).isEqualTo(RepairType.ALL_REPLICATED_RANGES);
+    }
+
+    private OnDemandRepairJobFactory factoryWith(final RepairConfiguration globalConfiguration)
+    {
+        return OnDemandRepairJobFactory.builder()
+                .withJmxProxyFactory(myJmxProxyFactory)
+                .withTableRepairMetrics(myTableRepairMetrics)
+                .withReplicationState(myReplicationState)
+                .withRepairLockType(RepairLockType.VNODE)
+                .withRepairHistory(myRepairHistory)
+                .withRepairConfiguration(globalConfiguration)
+                .withOnDemandStatus(myOnDemandStatus)
+                .withOnFinishedHook(myOnFinishedHook)
+                .build();
+    }
+
+    private boolean warnedAbout(final String text)
+    {
+        return myLogAppender.list.stream()
+                .anyMatch(event -> event.getLevel() == Level.WARN && event.getFormattedMessage().contains(text));
+    }
+
+    @Test
+    public void testNewAllReplicatedRangesJobWarnsAboutAListedDataCenterTheTableIsNotReplicatedTo()
+    {
+        DriverNode replica = mock(DriverNode.class);
+        when(replica.getDatacenter()).thenReturn("dc1");
+        when(myNode.getDatacenter()).thenReturn("dc1");
+        when(myReplicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(replica));
+        // On demand repairs use the global repair configuration.
+        OnDemandRepairJobFactory factory = factoryWith(RepairConfiguration.newBuilder()
+                .withRepairType(RepairType.ALL_REPLICATED_RANGES)
+                .withDataCenters(java.util.List.of("dc1", "dcMisspelled"))
+                .build());
+
+        factory.createNewJob(TABLE_REFERENCE, false, RepairType.ALL_REPLICATED_RANGES, myNodeId);
+
+        assertThat(warnedAbout("dcMisspelled")).isTrue();
+    }
+
+    @Test
+    public void testNewJobOfAnotherRepairTypeIsNotCheckedForDataCenters()
+    {
+        DriverNode replica = mock(DriverNode.class);
+        when(replica.getDatacenter()).thenReturn("dc1");
+        when(myNode.getDatacenter()).thenReturn("dc1");
+        when(myReplicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(replica));
+        OnDemandRepairJobFactory factory = factoryWith(RepairConfiguration.newBuilder()
+                .withRepairType(RepairType.ALL_REPLICATED_RANGES)
+                .withDataCenters(java.util.List.of("dcMisspelled"))
+                .build());
+
+        factory.createNewJob(TABLE_REFERENCE, false, RepairType.PRIMARY_RANGE, myNodeId);
+
+        assertThat(warnedAbout("dcMisspelled")).isFalse();
+    }
+
+    @Test
+    public void testAnOnDemandJobKeepsTheDataCentersOfTheGlobalConfiguration()
+    {
+        DriverNode replica = mock(DriverNode.class);
+        when(replica.getDatacenter()).thenReturn("dc1");
+        when(myNode.getDatacenter()).thenReturn("dc1");
+        when(myReplicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(replica));
+        when(myOngoingJob.getRepairType()).thenReturn(RepairType.ALL_REPLICATED_RANGES);
+        OnDemandRepairJobFactory factory = factoryWith(RepairConfiguration.newBuilder()
+                .withRepairType(RepairType.VNODE)
+                .withRandomDataCenters(2)
+                .build());
+
+        OnDemandRepairJob job = factory.createFromOngoingJob(myOngoingJob);
+
+        // The configuration is copied with the repair type of the request, and nothing else is lost.
+        assertThat(job.getRepairConfiguration().getRepairType()).isEqualTo(RepairType.ALL_REPLICATED_RANGES);
+        assertThat(job.getRepairConfiguration().getRandomDataCenters()).hasValue(2);
+    }
+
+    @Test
+    public void testNewJobDataCentersReplaceTheOnesOfTheGlobalConfiguration()
+    {
+        mockReplicaInDc1();
+        OnDemandRepairJobFactory factory = factoryWith(RepairConfiguration.newBuilder()
+                .withRepairType(RepairType.VNODE)
+                .withRandomDataCenters(2)
+                .build());
+
+        OnDemandRepairJob job = factory.createNewJob(TABLE_REFERENCE, false, RepairType.ALL_REPLICATED_RANGES,
+                myNodeId, DataCenterSelection.of(java.util.List.of("dc1", "dc2"), null));
+
+        assertThat(job.getRepairConfiguration().getRepairType()).isEqualTo(RepairType.ALL_REPLICATED_RANGES);
+        assertThat(job.getRepairConfiguration().getDataCenters()).containsExactly("dc1", "dc2");
+        assertThat(job.getRepairConfiguration().getRandomDataCenters()).isEmpty();
+    }
+
+    @Test
+    public void testNewJobRandomDataCentersReplaceTheDataCentersOfTheGlobalConfiguration()
+    {
+        mockReplicaInDc1();
+        OnDemandRepairJobFactory factory = factoryWith(RepairConfiguration.newBuilder()
+                .withRepairType(RepairType.VNODE)
+                .withDataCenters(java.util.List.of("dc1"))
+                .build());
+
+        OnDemandRepairJob job = factory.createNewJob(TABLE_REFERENCE, false, RepairType.ALL_REPLICATED_RANGES,
+                myNodeId, DataCenterSelection.of(null, 0));
+
+        assertThat(job.getRepairConfiguration().getDataCenters()).isEmpty();
+        assertThat(job.getRepairConfiguration().getRandomDataCenters()).hasValue(0);
+    }
+
+    @Test
+    public void testNewJobWithoutDataCentersKeepsTheOnesOfTheGlobalConfiguration()
+    {
+        mockReplicaInDc1();
+        OnDemandRepairJobFactory factory = factoryWith(RepairConfiguration.newBuilder()
+                .withRepairType(RepairType.VNODE)
+                .withDataCenters(java.util.List.of("dc1"))
+                .build());
+
+        OnDemandRepairJob job = factory.createNewJob(TABLE_REFERENCE, false, RepairType.ALL_REPLICATED_RANGES,
+                myNodeId, DataCenterSelection.none());
+
+        assertThat(job.getRepairConfiguration().getDataCenters()).containsExactly("dc1");
+    }
+
+    @Test
+    public void testNewJobWarnsAboutADataCenterOfTheRequestTheTableIsNotReplicatedTo()
+    {
+        mockReplicaInDc1();
+        OnDemandRepairJobFactory factory = factoryWith(RepairConfiguration.newBuilder()
+                .withRepairType(RepairType.ALL_REPLICATED_RANGES)
+                .withDataCenters(java.util.List.of("dc1", "dcOfTheConfiguration"))
+                .build());
+
+        factory.createNewJob(TABLE_REFERENCE, false, RepairType.ALL_REPLICATED_RANGES, myNodeId,
+                DataCenterSelection.of(java.util.List.of("dc1", "dcOfTheRequest"), null));
+
+        assertThat(warnedAbout("dcOfTheRequest")).isTrue();
+        assertThat(warnedAbout("dcOfTheConfiguration")).isFalse();
+    }
+
+    @Test
+    public void testNewJobRejectsDataCentersForOtherRepairTypes()
+    {
+        DataCenterSelection selection = DataCenterSelection.of(java.util.List.of("dc1"), null);
+        for (RepairType type : new RepairType[] {RepairType.VNODE, RepairType.PARALLEL_VNODE,
+                RepairType.INCREMENTAL, RepairType.PRIMARY_RANGE})
+        {
+            assertThatThrownBy(() -> myFactory.createNewJob(TABLE_REFERENCE, false, type, myNodeId, selection))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> myFactory.createNewJob(TABLE_REFERENCE, false, type, myNodeId,
+                    DataCenterSelection.of(null, 0)))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    public void testPolledJobUsesTheDataCentersOfTheGlobalConfiguration()
+    {
+        mockReplicaInDc1();
+        when(myOngoingJob.getRepairType()).thenReturn(RepairType.ALL_REPLICATED_RANGES);
+        OnDemandRepairJobFactory factory = factoryWith(RepairConfiguration.newBuilder()
+                .withDataCenters(java.util.List.of("dc1"))
+                .build());
+
+        OnDemandRepairJob job = factory.createFromOngoingJob(myOngoingJob);
+
+        assertThat(job.getRepairConfiguration().getDataCenters()).containsExactly("dc1");
+    }
+
+    private void mockReplicaInDc1()
+    {
+        DriverNode replica = mock(DriverNode.class);
+        when(replica.getDatacenter()).thenReturn("dc1");
+        when(myNode.getDatacenter()).thenReturn("dc1");
+        when(myReplicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(replica));
     }
 
     @Test

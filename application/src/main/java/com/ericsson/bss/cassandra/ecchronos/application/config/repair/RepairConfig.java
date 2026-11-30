@@ -17,6 +17,8 @@ package com.ericsson.bss.cassandra.ecchronos.application.config.repair;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
 import com.ericsson.bss.cassandra.ecchronos.utils.converter.UnitConverter;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
@@ -45,6 +47,8 @@ public class RepairConfig
     private Interval myBackoff = new Interval(BACKOFF_MINUTES, TimeUnit.MINUTES);
     private boolean myIgnoreTwcsTables = false;
     private RepairType myRepairType = RepairType.VNODE;
+    private List<String> myDataCenters = new ArrayList<>();
+    private Integer myRandomDataCenters;
 
     private Priority myPriority = new Priority();
 
@@ -273,11 +277,57 @@ public class RepairConfig
     }
 
     /**
+     * Returns the datacenters a repair of type all_replicated_ranges involves, besides the datacenter of the node
+     * that runs it.
+     * @return the datacenter names, empty if none are configured
+     */
+    @JsonProperty("datacenters")
+    public final List<String> getDataCenters()
+    {
+        return myDataCenters;
+    }
+
+    /**
+     * Sets the datacenters a repair of type all_replicated_ranges involves, besides the datacenter of the node that
+     * runs it.
+     * @param dataCenters the datacenter names
+     */
+    @JsonProperty("datacenters")
+    public final void setDataCenters(final List<String> dataCenters)
+    {
+        myDataCenters = dataCenters == null ? new ArrayList<>() : new ArrayList<>(dataCenters);
+    }
+
+    /**
+     * Returns the number of datacenters, besides the datacenter of the node that runs the repair, that a repair of
+     * type all_replicated_ranges involves, selected at random for each repair.
+     * @return the number of random datacenters, or null if it is not configured
+     */
+    @JsonProperty("random_datacenters")
+    public final Integer getRandomDataCenters()
+    {
+        return myRandomDataCenters;
+    }
+
+    /**
+     * Sets the number of datacenters, besides the datacenter of the node that runs the repair, that a repair of type
+     * all_replicated_ranges involves, selected at random for each repair.
+     * @param randomDataCenters the number of random datacenters
+     */
+    @JsonProperty("random_datacenters")
+    public final void setRandomDataCenters(final Integer randomDataCenters)
+    {
+        myRandomDataCenters = randomDataCenters;
+    }
+
+    /**
      * Validates the current state.
      * @param repairConfigType the repair config type
      */
     public final void validate(final String repairConfigType)
     {
+        DataCenterSettings.validate(repairConfigType, myRepairType, myDataCenters, myRandomDataCenters);
+
         long repairIntervalSeconds = myRepairInterval.getInterval(TimeUnit.SECONDS);
         long warningIntervalSeconds = myAlarm.getWarningInverval().getInterval(TimeUnit.SECONDS);
         long initialDelaySeconds = myInitialDelay.getInterval(TimeUnit.SECONDS);
@@ -339,7 +389,12 @@ public class RepairConfig
      */
     public RepairConfiguration asRepairConfiguration()
     {
-        return RepairConfiguration.newBuilder()
+        RepairConfiguration.Builder builder = RepairConfiguration.newBuilder();
+        if (myRandomDataCenters != null)
+        {
+            builder.withRandomDataCenters(myRandomDataCenters);
+        }
+        return builder
                 .withRepairInterval(myRepairInterval.getInterval(TimeUnit.MILLISECONDS),
                         TimeUnit.MILLISECONDS)
                 .withRepairWarningTime(myAlarm.getWarningInverval().getInterval(TimeUnit.MILLISECONDS),
@@ -354,6 +409,7 @@ public class RepairConfig
                 .withPriorityGranularityUnit(myPriority.getPriorityGranularityUnit())
                 .withInitialDelay(myInitialDelay.getInterval(TimeUnit.MILLISECONDS), TimeUnit.MILLISECONDS)
                 .withHistoryLookbackIntervals(getHistoryLookbackIntervals())
+                .withDataCenters(myDataCenters)
                 .build();
     }
 

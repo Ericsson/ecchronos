@@ -441,6 +441,31 @@ repair:
   ##
   repair_type: vnode
   ##
+  ## The datacenters a repair of repair_type all_replicated_ranges involves. Without datacenters and
+  ## random_datacenters, a repair involves every datacenter the table is replicated to. The datacenter of the node that
+  ## runs the repair is always involved, so it does not have to be listed. Only the datacenters a repair involves are
+  ## locked, so a table that is replicated to many datacenters can be repaired in some of them at a time.
+  ## At most one of them can be set, and neither applies to the other repair types: Cassandra does not repair other
+  ## datacenters than the local one with primary_range.
+  ##
+  ## datacenters = the names of the datacenters to repair, besides the datacenter of the node. The names are case
+  ##               sensitive. A datacenter that the table is not replicated to is left out of the repair, and a warning
+  ##               is logged.
+  ## random_datacenters = the number of datacenters to repair, besides the datacenter of the node. They are selected at
+  ##               random, for each repair, among the datacenters the table is replicated to, without the datacenter of
+  ##               the node. 0 repairs the datacenter of the node only, and if the table is replicated to fewer
+  ##               datacenters than the number, all of them are repaired. Every datacenter is repaired in time, but not
+  ##               in every repair.
+  ##
+  ## Repairs that are run on demand use these settings, not the ones of a table in schedule.yml, unless the request
+  ## gives datacenters of its own (ecctool run-repair --datacenters or --random_datacenters, or the REST parameters
+  ## dataCenters and randomDataCenters), which replace both of these options for that repair. Those are kept in
+  ## memory only, so if ecChronos is restarted while the repair is running it continues with these settings.
+  ##
+  #datacenters:
+  #  - datacenter2
+  #random_datacenters: 1
+  ##
   ## Retry of on-demand repair tasks that fail transiently (for example a JMX request failure to a node).
   ## A single on-demand repair task is retried, keeping its token range set, up to 'attempts' times with a
   ## 'backoff' delay between attempts. Only transient failures are retried; terminal failures (Cassandra reporting

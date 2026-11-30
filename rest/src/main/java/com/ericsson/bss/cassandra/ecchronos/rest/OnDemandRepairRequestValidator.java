@@ -16,12 +16,14 @@ package com.ericsson.bss.cassandra.ecchronos.rest;
 
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.connection.DistributedNativeConnectionProvider;
+import com.ericsson.bss.cassandra.ecchronos.core.repair.config.DataCenterSelection;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.OnDemandRepairScheduler;
 import com.ericsson.bss.cassandra.ecchronos.core.table.ReplicatedTableProvider;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -128,5 +130,35 @@ public final class OnDemandRepairRequestValidator
     public RepairType getRepairTypeOrDefault(final RepairType repairType)
     {
         return repairType == null ? RepairType.VNODE : repairType;
+    }
+
+    /**
+     * Builds the datacenters of a request. Throws a BAD_REQUEST exception if the datacenters are invalid, both a list
+     * and a number are given, or datacenters are given for a repair type other than ALL_REPLICATED_RANGES.
+     *
+     * @param repairType the repair type of the request.
+     * @param dataCenters the datacenters to repair, may be {@code null}.
+     * @param randomDataCenters the number of random datacenters to repair, may be {@code null}.
+     * @return the datacenters of the request, empty if none were given.
+     */
+    public DataCenterSelection getDataCenterSelection(final RepairType repairType,
+                                                      final List<String> dataCenters,
+                                                      final Integer randomDataCenters)
+    {
+        DataCenterSelection selection;
+        try
+        {
+            selection = DataCenterSelection.of(dataCenters, randomDataCenters);
+        }
+        catch (IllegalArgumentException e)
+        {
+            throw new ResponseStatusException(BAD_REQUEST, e.getMessage(), e);
+        }
+        if (!selection.isEmpty() && repairType != RepairType.ALL_REPLICATED_RANGES)
+        {
+            throw new ResponseStatusException(BAD_REQUEST,
+                    "Datacenters can only be given when repairType is " + RepairType.ALL_REPLICATED_RANGES);
+        }
+        return selection;
     }
 }

@@ -307,6 +307,18 @@ def repairs_not_started_as(repairs, **expected_options):
     return wrong
 
 
+def data_centers_of(repair):
+    """The datacenters a repair was started with, from its dataCenters option, as a set of names. None when the repair
+    has no such option or it is empty, which is a repair of every datacenter.
+
+    The option is a comma separated list when ecChronos sends it. The value is read for brackets and spaces too, so
+    that how Cassandra writes a collection to parent_repair_history does not matter.
+    """
+    value = (repair["options"].get("dataCenters") or "").strip().strip("[]")
+    names = {name.strip() for name in value.split(",") if name.strip()}
+    return names or None
+
+
 def missing_ranges(expected, repaired):
     """The ranges in expected that are not in repaired, sorted."""
     return sorted(set(expected) - set(repaired))

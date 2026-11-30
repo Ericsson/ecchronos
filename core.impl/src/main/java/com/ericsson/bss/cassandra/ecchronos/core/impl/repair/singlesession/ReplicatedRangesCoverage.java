@@ -17,6 +17,7 @@ package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.singlesession;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
+import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.google.common.collect.ImmutableSet;
@@ -27,8 +28,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +52,9 @@ import org.slf4j.LoggerFactory;
  * The warning is repeated after {@link #REWARN_INTERVAL_MS} for as long as the same ranges are missing, and at once
  * when the missing ranges change. A keyspace that is fully covered again is forgotten, so a later gap is reported
  * at once.
+ * <p>
+ * It also checks the datacenters of a repair configuration, see {@link #warnIfDataCentersAreNotReplicatedTo}, which
+ * are the other way a repair can end up not reaching what the operator expects.
  */
 public final class ReplicatedRangesCoverage
 {
@@ -62,6 +68,7 @@ public final class ReplicatedRangesCoverage
     private final Supplier<Collection<Node>> myManagedNodes;
     private final Clock myClock;
     private final Map<String, Warned> myWarned = new ConcurrentHashMap<>();
+    private final Map<String, WarnedDataCenters> myWarnedDataCenters = new ConcurrentHashMap<>();
 
     /**
      * Constructs a coverage check.
@@ -147,6 +154,55 @@ public final class ReplicatedRangesCoverage
         }
     }
 
+    /**
+     * Warn if a repair configuration names datacenters that the keyspace of the table is not replicated to. They are
+     * ignored by the repair, so a name that is misspelled leaves the repair to the datacenter of the node only,
+     * without anything else telling it. It never throws, and warns once per keyspace for the same datacenters, and
+     * again after {@link #REWARN_INTERVAL_MS}.
+     *
+     * @param currentNode a node to read the replicas of the table for.
+     * @param tableReference the table, which gives the keyspace.
+     * @param repairConfiguration the repair configuration, with the datacenters to check.
+     */
+    public void warnIfDataCentersAreNotReplicatedTo(
+            final Node currentNode,
+            final TableReference tableReference,
+            final RepairConfiguration repairConfiguration)
+    {
+        Set<String> configured = repairConfiguration.getDataCenters();
+        if (configured.isEmpty())
+        {
+            return;
+        }
+        String keyspace = tableReference.getKeyspace();
+        try
+        {
+            Set<String> replicatedTo = myReplicationState.getReplicas(tableReference, currentNode).stream()
+                    .map(DriverNode::getDatacenter)
+                    .collect(Collectors.toCollection(TreeSet::new));
+            Set<String> missing = DataCenterSelector.notReplicatedTo(configured, replicatedTo);
+            if (missing.isEmpty())
+            {
+                myWarnedDataCenters.remove(keyspace);
+                return;
+            }
+            long now = myClock.millis();
+            WarnedDataCenters previous = myWarnedDataCenters.get(keyspace);
+            if (previous != null && previous.missing().equals(missing) && now - previous.warnedAt() < REWARN_INTERVAL_MS)
+            {
+                return;
+            }
+            myWarnedDataCenters.put(keyspace, new WarnedDataCenters(missing, now));
+            LOG.warn("Keyspace {} is not replicated to the datacenters {}, which repair type ALL_REPLICATED_RANGES is "
+                    + "configured with, so they are not repaired. Datacenter names are case sensitive. It is replicated "
+                    + "to {}.", keyspace, missing, replicatedTo);
+        }
+        catch (RuntimeException e)
+        {
+            LOG.debug("Unable to check which datacenters keyspace {} is replicated to", keyspace, e);
+        }
+    }
+
     private static List<LongTokenRange> examples(final Set<LongTokenRange> ranges)
     {
         List<LongTokenRange> sorted = new ArrayList<>(ranges);
@@ -155,6 +211,10 @@ public final class ReplicatedRangesCoverage
     }
 
     private record Warned(Set<LongTokenRange> uncovered, long warnedAt)
+    {
+    }
+
+    private record WarnedDataCenters(Set<String> missing, long warnedAt)
     {
     }
 }

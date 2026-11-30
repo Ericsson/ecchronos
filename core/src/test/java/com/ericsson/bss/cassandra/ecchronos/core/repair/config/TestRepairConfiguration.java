@@ -19,9 +19,14 @@ import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 import nl.jqno.equalsverifier.EqualsVerifier;
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 public class TestRepairConfiguration
 {
@@ -181,8 +186,210 @@ public class TestRepairConfiguration
     }
 
     @Test
+    public void testDataCentersAreNotRestrictedByDefault()
+    {
+        RepairConfiguration repairConfiguration = RepairConfiguration.newBuilder().build();
+
+        assertThat(repairConfiguration.getDataCenters()).isEmpty();
+        assertThat(repairConfiguration.getRandomDataCenters()).isEmpty();
+        assertThat(repairConfiguration.isDataCenterRestricted()).isFalse();
+    }
+
+    @Test
+    public void testSetDataCenters()
+    {
+        RepairConfiguration repairConfiguration = RepairConfiguration.newBuilder()
+                .withDataCenters(List.of("dc3", "dc1", "dc2", "dc1"))
+                .build();
+
+        // Without duplicates, and in order.
+        assertThat(repairConfiguration.getDataCenters()).containsExactly("dc1", "dc2", "dc3");
+        assertThat(repairConfiguration.getRandomDataCenters()).isEmpty();
+        assertThat(repairConfiguration.isDataCenterRestricted()).isTrue();
+    }
+
+    @Test
+    public void testSetRandomDataCenters()
+    {
+        RepairConfiguration repairConfiguration = RepairConfiguration.newBuilder()
+                .withRandomDataCenters(2)
+                .build();
+
+        assertThat(repairConfiguration.getRandomDataCenters()).hasValue(2);
+        assertThat(repairConfiguration.getDataCenters()).isEmpty();
+        assertThat(repairConfiguration.isDataCenterRestricted()).isTrue();
+    }
+
+    @Test
+    public void testZeroRandomDataCentersIsARestriction()
+    {
+        // Only the datacenter of the node, which is not the same as not restricting the datacenters.
+        RepairConfiguration repairConfiguration = RepairConfiguration.newBuilder().withRandomDataCenters(0).build();
+
+        assertThat(repairConfiguration.getRandomDataCenters()).hasValue(0);
+        assertThat(repairConfiguration.isDataCenterRestricted()).isTrue();
+        assertThat(repairConfiguration).isNotEqualTo(RepairConfiguration.DEFAULT);
+    }
+
+    @Test
+    public void testNoDataCentersIsNotARestriction()
+    {
+        assertThat(RepairConfiguration.newBuilder().withDataCenters(null).build().isDataCenterRestricted()).isFalse();
+        assertThat(RepairConfiguration.newBuilder().withDataCenters(List.of()).build().isDataCenterRestricted())
+                .isFalse();
+    }
+
+    @Test
+    public void testDataCentersAndRandomDataCentersCannotBeCombined()
+    {
+        RepairConfiguration.Builder builder = RepairConfiguration.newBuilder()
+                .withDataCenters(List.of("dc2"))
+                .withRandomDataCenters(1);
+
+        assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(builder::build);
+    }
+
+    @Test
+    public void testNegativeRandomDataCentersAreRefused()
+    {
+        assertThatExceptionOfType(IllegalArgumentException.class)
+                .isThrownBy(() -> RepairConfiguration.newBuilder().withRandomDataCenters(-1));
+    }
+
+    @Test
+    public void testBlankDataCenterNamesAreRefused()
+    {
+        assertThatExceptionOfType(IllegalArgumentException.class)
+                .isThrownBy(() -> RepairConfiguration.newBuilder().withDataCenters(List.of("dc1", " ")));
+        assertThatExceptionOfType(IllegalArgumentException.class)
+                .isThrownBy(() -> RepairConfiguration.newBuilder().withDataCenters(List.of("")));
+        assertThatExceptionOfType(IllegalArgumentException.class)
+                .isThrownBy(() -> RepairConfiguration.newBuilder().withDataCenters(Arrays.asList("dc1", null)));
+    }
+
+    @Test
+    public void testTheDataCentersCannotBeChangedAfterwards()
+    {
+        List<String> names = new ArrayList<>(List.of("dc1"));
+        RepairConfiguration repairConfiguration = RepairConfiguration.newBuilder().withDataCenters(names).build();
+
+        names.add("dc2");
+
+        assertThat(repairConfiguration.getDataCenters()).containsExactly("dc1");
+        assertThatExceptionOfType(UnsupportedOperationException.class)
+                .isThrownBy(() -> repairConfiguration.getDataCenters().add("dc3"));
+    }
+
+    @Test
+    public void testCopyingAConfigurationKeepsItsDataCenters()
+    {
+        // The configuration of an on demand repair is a copy of the global one, with the repair type of the request.
+        RepairConfiguration listed = RepairConfiguration.newBuilder().withDataCenters(List.of("dc2")).build();
+        RepairConfiguration random = RepairConfiguration.newBuilder().withRandomDataCenters(3).build();
+
+        RepairConfiguration listedCopy = RepairConfiguration.newBuilder(listed)
+                .withRepairType(RepairType.ALL_REPLICATED_RANGES).build();
+        RepairConfiguration randomCopy = RepairConfiguration.newBuilder(random)
+                .withRepairType(RepairType.ALL_REPLICATED_RANGES).build();
+
+        assertThat(listedCopy.getDataCenters()).containsExactly("dc2");
+        assertThat(listedCopy.getRandomDataCenters()).isEmpty();
+        assertThat(randomCopy.getRandomDataCenters()).hasValue(3);
+        assertThat(randomCopy.getDataCenters()).isEmpty();
+        assertThat(RepairConfiguration.newBuilder(listed).build()).isEqualTo(listed);
+        assertThat(RepairConfiguration.newBuilder(random).build()).isEqualTo(random);
+    }
+
+    @Test
+    public void testConfigurationsThatDifferInDataCentersAreDifferent()
+    {
+        // A table can have more than one configuration, kept in a set, so they must not be taken for one.
+        RepairConfiguration noDataCenters = RepairConfiguration.newBuilder().build();
+        RepairConfiguration dc1 = RepairConfiguration.newBuilder().withDataCenters(List.of("dc1")).build();
+        RepairConfiguration dc2 = RepairConfiguration.newBuilder().withDataCenters(List.of("dc2")).build();
+        RepairConfiguration random1 = RepairConfiguration.newBuilder().withRandomDataCenters(1).build();
+        RepairConfiguration random2 = RepairConfiguration.newBuilder().withRandomDataCenters(2).build();
+
+        assertThat(new HashSet<>(List.of(noDataCenters, dc1, dc2, random1, random2))).hasSize(5);
+        assertThat(dc1).isEqualTo(RepairConfiguration.newBuilder().withDataCenters(List.of("dc1")).build());
+        assertThat(dc1.hashCode()).isEqualTo(
+                RepairConfiguration.newBuilder().withDataCenters(List.of("dc1")).build().hashCode());
+    }
+
+    @Test
+    public void testToStringShowsTheDataCenters()
+    {
+        assertThat(RepairConfiguration.newBuilder().withDataCenters(List.of("dc2", "dc1")).build().toString())
+                .contains("dataCenters=[dc1, dc2]");
+        assertThat(RepairConfiguration.newBuilder().withRandomDataCenters(2).build().toString())
+                .contains("randomDataCenters=OptionalInt[2]");
+    }
+
+    @Test
     public void testEqualsContract()
     {
         EqualsVerifier.forClass(RepairConfiguration.class).usingGetClass().verify();
+    }
+
+    @Test
+    public void testDataCenterOverrideReplacesDataCenters()
+    {
+        RepairConfiguration base = RepairConfiguration.newBuilder().withDataCenters(List.of("dc1")).build();
+
+        RepairConfiguration overridden = RepairConfiguration.newBuilder(base)
+                .withDataCenterOverride(DataCenterSelection.of(List.of("dc2", "dc3"), null))
+                .build();
+
+        assertThat(overridden.getDataCenters()).containsExactly("dc2", "dc3");
+        assertThat(overridden.getRandomDataCenters()).isEmpty();
+    }
+
+    @Test
+    public void testDataCenterOverrideReplacesRandomDataCentersWithDataCenters()
+    {
+        RepairConfiguration base = RepairConfiguration.newBuilder().withRandomDataCenters(3).build();
+
+        RepairConfiguration overridden = RepairConfiguration.newBuilder(base)
+                .withDataCenterOverride(DataCenterSelection.of(List.of("dc2"), null))
+                .build();
+
+        assertThat(overridden.getDataCenters()).containsExactly("dc2");
+        assertThat(overridden.getRandomDataCenters()).isEmpty();
+    }
+
+    @Test
+    public void testDataCenterOverrideReplacesDataCentersWithRandomDataCenters()
+    {
+        RepairConfiguration base = RepairConfiguration.newBuilder().withDataCenters(List.of("dc1")).build();
+
+        RepairConfiguration overridden = RepairConfiguration.newBuilder(base)
+                .withDataCenterOverride(DataCenterSelection.of(null, 0))
+                .build();
+
+        assertThat(overridden.getDataCenters()).isEmpty();
+        assertThat(overridden.getRandomDataCenters()).hasValue(0);
+    }
+
+    @Test
+    public void testEmptyDataCenterOverrideChangesNothing()
+    {
+        RepairConfiguration base = RepairConfiguration.newBuilder().withDataCenters(List.of("dc1")).build();
+
+        RepairConfiguration overridden = RepairConfiguration.newBuilder(base)
+                .withDataCenterOverride(DataCenterSelection.none())
+                .build();
+
+        assertThat(overridden).isEqualTo(base);
+    }
+
+    @Test
+    public void testDataCenterOverrideDoesNotChangeTheConfigItWasCopiedFrom()
+    {
+        RepairConfiguration base = RepairConfiguration.newBuilder().withDataCenters(List.of("dc1")).build();
+
+        RepairConfiguration.newBuilder(base).withDataCenterOverride(DataCenterSelection.of(null, 1)).build();
+
+        assertThat(base.getDataCenters()).containsExactly("dc1");
+        assertThat(base.getRandomDataCenters()).isEmpty();
     }
 }
