@@ -98,8 +98,10 @@ jobs:
           exit 1
 
   unit-tests:
-    # Needs no Docker and no Python, so those setup steps are left out. The install step is kept because the
-    # test-scoped cassandra-test-image-agent artifacts (including the "tests" classifier) must be resolvable.
+    # Python is not needed, so that setup step is left out. Docker Compose and the Cassandra heap limits ARE
+    # needed: cassandra-test-image's TestCassandraCluster starts the 4-node compose cluster during "mvn test".
+    # The install step is kept because the test-scoped cassandra-test-image-agent artifacts (including the
+    # "tests" classifier) must be resolvable.
     needs: warm-maven-cache
     # Runs on JDK ${{ matrix.java }} and compiles to the matching bytecode target (-Djava.version).
     # JDK 17 -> target 17 and JDK 21 -> target 21.
@@ -132,8 +134,19 @@ jobs:
       - name: install dependencies
         run: mvn install -Pbuild-cassandra-test-jar -DskipTests=true
 
+      # MAX_HEAP_SIZE/HEAP_NEWSIZE are read by docker-compose.yml; the default (3G per node) is too much for the runner.
       - name: Set memory limits
-        run: echo "MAVEN_OPTS=$MAVEN_OPTS -Xmx1g" >> $GITHUB_ENV
+        run: |
+          echo "MAX_HEAP_SIZE=1536M" >> $GITHUB_ENV
+          echo "HEAP_NEWSIZE=200M" >> $GITHUB_ENV
+          echo "MAVEN_OPTS=$MAVEN_OPTS -Xmx1g" >> $GITHUB_ENV
+
+      # Testcontainers' DockerComposeContainer runs the standalone "docker-compose" binary, which the runner image
+      # does not provide (it only has the "docker compose" plugin). Without this step: "Local Docker Compose not found".
+      - name: Set up Docker Compose
+        uses: KengoTODA/actions-setup-docker-compose@b09fb2b902df45b91982bc46858188f2a714ee5f # v1.2.11
+        with:
+          version: '2.31.0'
 
       # net.bytebuddy.experimental=true lets Mockito/ByteBuddy run on JDK 21.
       - run: mvn test jacoco:report -Djava.version=$JAVA_VERSION -Dnet.bytebuddy.experimental=true -B
@@ -146,6 +159,11 @@ jobs:
         run: |
           free -m
           sudo dmesg | grep -i -E "killed process|out of memory" || echo "No OOM kills found in dmesg"
+          docker ps -a --format '{{.Names}}\t{{.Status}}' || true
+          docker inspect --format '{{.Name}} OOMKilled={{.State.OOMKilled}} ExitCode={{.State.ExitCode}}' $(docker ps -aq) 2>/dev/null || true
+          echo "::group::Full dmesg"
+          sudo dmesg -T || true
+          echo "::endgroup::"
 
       - name: Upload artifacts
         if: ${{ failure() && steps.tests.conclusion == 'failure' }}
@@ -339,6 +357,8 @@ jobs:
           echo "HEAP_NEWSIZE=200M" >> $GITHUB_ENV
           echo "MAVEN_OPTS=$MAVEN_OPTS -Xmx1g" >> $GITHUB_ENV
 
+      # Testcontainers' DockerComposeContainer runs the standalone "docker-compose" binary, which the runner image
+      # does not provide (it only has the "docker compose" plugin). Without this step: "Local Docker Compose not found".
       - name: Set up Docker Compose
         uses: KengoTODA/actions-setup-docker-compose@b09fb2b902df45b91982bc46858188f2a714ee5f # v1.2.11
         with:
