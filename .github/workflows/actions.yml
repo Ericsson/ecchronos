@@ -5,7 +5,10 @@ on:
   pull_request:
     paths-ignore:
       - '**.md'
+  # Only master runs on push. PR branches are tested by the pull_request event alone, so each PR commit gets one
+  # run instead of a push run and a pull_request run. Branches without a PR can be tested with workflow_dispatch.
   push:
+    branches: [master]
     paths-ignore:
       - '**.md'
 
@@ -14,12 +17,13 @@ env:
 
 permissions: read-all
 
-# One run per branch at a time. head_ref is the PR source branch and ref_name is the pushed branch, so the push
-# run and the pull_request run for the same branch share a group and the older one is cancelled.
-# Runs on the long-lived branches are never cancelled, so every commit there gets a complete result.
+# One run per PR (or per branch for push/workflow_dispatch) at a time; a newer run cancels the older one.
+# The PR number is used rather than the branch name, so a fork PR whose branch is also called "master" can never
+# share a group with, and cancel, a run on master.
+# Runs on master are never cancelled, so every commit there gets a complete result.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' && github.ref != 'refs/heads/ecchronos-6.0' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
   python-unit-tests:
@@ -395,3 +399,25 @@ jobs:
             ./${{ matrix.artifacts_dir }}/failsafe-reports/
             ./${{ matrix.artifacts_dir }}/surefire-reports/
           if-no-files-found: 'ignore'
+
+  all-tests:
+    # The single required status check for branch protection. It passes only if every job above succeeded,
+    # so matrix changes (suites, JDKs) never require editing the branch protection rules.
+    # if: always() makes it run, and report failure, even when a needed job failed or was cancelled;
+    # without it, this job would be skipped and a skipped required check counts as passing.
+    # Add any new job to "needs" so that it is covered too.
+    name: "All tests passed"
+    if: always()
+    needs: [python-unit-tests, warm-maven-cache, unit-tests, style-check, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check results of all needed jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$NEEDS" | jq -e 'any(.[]; .result != "success")' > /dev/null; then
+            echo "::error::At least one required job did not succeed"
+            exit 1
+          fi
