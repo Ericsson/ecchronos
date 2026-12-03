@@ -25,6 +25,7 @@ import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.SingleSessionOnDema
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.VnodeOnDemandRepairJob;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.singlesession.ReplicatedRangesCoverage;
 import com.ericsson.bss.cassandra.ecchronos.core.jmx.DistributedJmxProxyFactory;
+import com.ericsson.bss.cassandra.ecchronos.core.repair.config.DataCenterSelection;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
 import com.ericsson.bss.cassandra.ecchronos.core.state.RepairHistory;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
@@ -81,10 +82,20 @@ public final class OnDemandRepairJobFactory
      */
     public OnDemandRepairJob createFromOngoingJob(final OngoingJob ongoingJob)
     {
+        return createFromOngoingJob(ongoingJob, DataCenterSelection.none());
+    }
+
+    /**
+     * Create an OnDemandRepairJob from an existing OngoingJob, with datacenters of its own.
+     *
+     * @param ongoingJob The ongoing job to create a repair job for.
+     * @param dataCenters The datacenters that replace the ones of the repair configuration. Empty for none.
+     * @return A new OnDemandRepairJob.
+     */
+    public OnDemandRepairJob createFromOngoingJob(final OngoingJob ongoingJob, final DataCenterSelection dataCenters)
+    {
         Node node = getNodeByHostId(ongoingJob.getHostId());
-        RepairConfiguration repairConfiguration = RepairConfiguration.newBuilder(myRepairConfiguration)
-                .withRepairType(ongoingJob.getRepairType())
-                .build();
+        RepairConfiguration repairConfiguration = effectiveConfiguration(ongoingJob.getRepairType(), dataCenters);
         return switch (ongoingJob.getRepairType())
         {
             case INCREMENTAL -> createIncrementalJob(ongoingJob, node, repairConfiguration);
@@ -167,10 +178,41 @@ public final class OnDemandRepairJobFactory
                                           final RepairType repairType,
                                           final UUID hostId)
     {
+        return createNewJob(tableReference, isClusterWide, repairType, hostId, DataCenterSelection.none());
+    }
+
+    /**
+     * Create a new OngoingJob and return the corresponding OnDemandRepairJob, with datacenters of its own.
+     *
+     * @param tableReference The table to repair.
+     * @param isClusterWide Whether this is a cluster-wide job.
+     * @param repairType The repair type.
+     * @param hostId The host to run on.
+     * @param dataCenters The datacenters that replace the ones of the repair configuration. Empty for none.
+     * @return A new OnDemandRepairJob.
+     * @throws IllegalArgumentException If datacenters are given for a repair type other than
+     *         {@link RepairType#ALL_REPLICATED_RANGES}.
+     */
+    public OnDemandRepairJob createNewJob(final TableReference tableReference,
+                                          final boolean isClusterWide,
+                                          final RepairType repairType,
+                                          final UUID hostId,
+                                          final DataCenterSelection dataCenters)
+    {
+        if (!dataCenters.isEmpty() && repairType != RepairType.ALL_REPLICATED_RANGES)
+        {
+            throw new IllegalArgumentException("Datacenters can only be given to an " + RepairType.ALL_REPLICATED_RANGES
+                    + " repair, not to " + repairType);
+        }
         if (repairType == RepairType.ALL_REPLICATED_RANGES)
         {
-            myReplicatedRangesCoverage.ifPresent(
-                    coverage -> coverage.warnIfUncovered(getNodeByHostId(hostId), tableReference));
+            RepairConfiguration repairConfiguration = effectiveConfiguration(repairType, dataCenters);
+            myReplicatedRangesCoverage.ifPresent(coverage ->
+            {
+                Node node = getNodeByHostId(hostId);
+                coverage.warnIfUncovered(node, tableReference);
+                coverage.warnIfDataCentersAreNotReplicatedTo(node, tableReference, repairConfiguration);
+            });
         }
         OngoingJob ongoingJob = new OngoingJob.Builder()
                 .withOnDemandStatus(myOnDemandStatus)
@@ -183,7 +225,16 @@ public final class OnDemandRepairJobFactory
         {
             ongoingJob.startClusterWideJob(repairType);
         }
-        return createFromOngoingJob(ongoingJob);
+        return createFromOngoingJob(ongoingJob, dataCenters);
+    }
+
+    private RepairConfiguration effectiveConfiguration(final RepairType repairType,
+                                                       final DataCenterSelection dataCenters)
+    {
+        return RepairConfiguration.newBuilder(myRepairConfiguration)
+                .withRepairType(repairType)
+                .withDataCenterOverride(dataCenters)
+                .build();
     }
 
     private Node getNodeByHostId(final UUID hostId)

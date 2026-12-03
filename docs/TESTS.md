@@ -243,6 +243,13 @@ datacenter taking part, by reading `system_distributed.repair_history`. Like the
 keyspace, takes the locks it holds itself, and keeps its parsing and checks in `primary_range_repair_lib.py`, which both
 tests share. The two repair types take the same locks, so the lock tests are the same.
 
+It also covers the datacenters an on-demand repair can choose, with `--random_datacenters 0` and `--datacenters`: it reads
+the `dataCenters` option Cassandra started the repair with from `system_distributed.parent_repair_history`, checks which
+nodes took part, and shows that a repair of `datacenter1` alone completes while the lock of `datacenter2` is held. The
+behave features `ecctool-run-repair.feature` and `ecc-rest-repair.feature` have scenarios for the same options: a
+repair that is accepted, and the requests that are refused (datacenters for another repair type, both kinds at once, a
+negative number).
+
 ### Running acceptance/integration tests towards local ccm cluster
 
 Running acceptance and integration tests towards local ccm cluster will save a lot of time because the Cassandra instances

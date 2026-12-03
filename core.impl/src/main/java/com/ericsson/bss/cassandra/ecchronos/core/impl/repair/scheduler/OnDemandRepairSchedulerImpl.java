@@ -21,6 +21,7 @@ import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OnDemandRepairJob;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OnDemandStatus;
 import com.ericsson.bss.cassandra.ecchronos.core.jmx.DistributedJmxProxyFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.Metadata;
+import com.ericsson.bss.cassandra.ecchronos.core.repair.config.DataCenterSelection;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.OnDemandRepairJobView;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.OnDemandRepairScheduler;
@@ -159,7 +160,7 @@ public final class OnDemandRepairSchedulerImpl implements OnDemandRepairSchedule
     {
         for (Node node : myOnDemandStatus.getNodes().values())
         {
-            scheduleJob(tableReference, true, repairType, node.getHostId());
+            scheduleJob(tableReference, true, repairType, node.getHostId(), DataCenterSelection.none());
         }
         return getAllClusterWideRepairJobs().stream().collect(Collectors.toList());
     }
@@ -171,24 +172,29 @@ public final class OnDemandRepairSchedulerImpl implements OnDemandRepairSchedule
      *            The table to schedule a job on.
      * @param repairType The repair type for the on demand repair.
      * @param nodeId The node to schedule the job on.
+     * @param dataCenters The datacenters of this job, which replace the ones of the repair configuration.
      * @return RepairJobView
      */
     @Override
-    public OnDemandRepairJobView
-           scheduleJob(final TableReference tableReference, final RepairType repairType, final UUID nodeId) throws EcChronosException
+    public OnDemandRepairJobView scheduleJob(final TableReference tableReference,
+                                             final RepairType repairType,
+                                             final UUID nodeId,
+                                             final DataCenterSelection dataCenters) throws EcChronosException
     {
-        return scheduleJob(tableReference, false, repairType, nodeId);
+        return scheduleJob(tableReference, false, repairType, nodeId, dataCenters);
     }
 
     private OnDemandRepairJobView scheduleJob(final TableReference tableReference,
                                               final boolean isClusterWide,
                                               final RepairType repairType,
-                                              final UUID nodeId) throws EcChronosException
+                                              final UUID nodeId,
+                                              final DataCenterSelection dataCenters) throws EcChronosException
     {
         synchronized (myLock)
         {
             validateTableReference(tableReference);
-            OnDemandRepairJob job = myJobFactory.createNewJob(tableReference, isClusterWide, repairType, nodeId);
+            OnDemandRepairJob job = myJobFactory.createNewJob(tableReference, isClusterWide, repairType, nodeId,
+                    dataCenters);
             myScheduledJobs.put(job.getJobId(), job);
             myScheduleManager.schedule(nodeId, job);
             return job.getView();

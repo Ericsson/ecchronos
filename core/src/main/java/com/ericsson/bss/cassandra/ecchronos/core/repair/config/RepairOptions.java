@@ -79,4 +79,9 @@ public final class RepairOptions
      * The values should be of the format: [ip1],[ip2]
      */
     public static final String HOSTS_KEY = "hosts";
+
+    /**
+     * Repair option key for the datacenters a repair involves, as a comma separated list of datacenter names.
+     */
+    public static final String DATACENTERS_KEY = "dataCenters";
 }

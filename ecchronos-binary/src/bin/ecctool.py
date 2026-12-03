@@ -35,6 +35,7 @@ except ImportError:
     sys.path.append(LIB_DIR)
     from ecchronoslib import rest, table_printer
 from ecchronoslib.metrics_filter import filter_metrics_text
+from ecchronoslib import argparse_types
 from ecchronoslib.argparse_types import comma_separated_ints, parse_duration_ms
 from ecchronoslib.common_args import ARG_OUTPUT_JSON, ARG_TIMEOUT, ARG_URL, add_common_arg
 from ecchronoslib.logging_level import add_logging_level_subcommands, get_logging_level, set_logging_level
@@ -122,6 +123,18 @@ ARG_REPAIR_TYPE = {
     "help": "type of repair (accepted values: vnode, parallel_vnode, incremental, primary_range and "
     "all_replicated_ranges)",
     "required": False,
+}
+ARG_DATACENTERS = {
+    "flags": ["--datacenters"],
+    "type": argparse_types.comma_separated_strings,
+    "help": "comma separated datacenters to repair instead of the configured ones (repair type "
+    "all_replicated_ranges only, the local datacenter is always repaired)",
+}
+ARG_RANDOM_DATACENTERS = {
+    "flags": ["--random_datacenters"],
+    "type": argparse_types.non_negative_int,
+    "help": "number of random datacenters to repair instead of the configured datacenters (repair type "
+    "all_replicated_ranges only, the local datacenter is always repaired)",
 }
 ARG_RUN_ALL = {
     "flags": ["-a", "--all"],
@@ -329,6 +342,8 @@ def add_run_repair_subcommand(sub_parsers):
     add_common_arg(parser_run_repair, ARG_TIMEOUT)
     add_common_arg(parser_run_repair, ARG_OUTPUT_JSON_TABLE)
     add_common_arg(parser_run_repair, ARG_REPAIR_TYPE)
+    add_common_arg(parser_run_repair, ARG_DATACENTERS)
+    add_common_arg(parser_run_repair, ARG_RANDOM_DATACENTERS)
     add_common_arg(parser_run_repair, ARG_FORCE_TWCS)
     add_common_arg(parser_run_repair, ARG_FORCE_DISABLED)
     add_common_arg(parser_run_repair, ARG_RUN_ALL)
@@ -690,6 +705,9 @@ def run_repair(arguments):
     if not (arguments.node or arguments.all) or (arguments.node and arguments.all):
         print("--node or --all must be specified, but not both.")
         sys.exit(1)
+    if error := argparse_types.datacenter_options_error(arguments):
+        print(error)
+        sys.exit(1)
     result = request.post(
         node_id=arguments.node,
         keyspace=arguments.keyspace,
@@ -698,6 +716,8 @@ def run_repair(arguments):
         allnodes=arguments.all,
         force_repair_twcs=arguments.forceRepairTWCS,
         force_repair_disabled=arguments.forceRepairDisabled,
+        datacenters=arguments.datacenters,
+        random_datacenters=arguments.random_datacenters,
     )
     if result.is_successful():
         table_printer.print_repairs(result.data, columns=arguments.columns, output=arguments.output)

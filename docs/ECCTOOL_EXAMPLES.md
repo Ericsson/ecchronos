@@ -314,6 +314,17 @@ ecctool run-repair --id 8a9d2a57-1388-42be-aab6-06a4e5f6fe84
 Summary: 6 completed, 0 in queue, 0 blocked, 0 warning, 0 error
 ```
 
+To repair some of the datacenters, instead of the ones that are configured in `ecc.yml`, use `--datacenters` with a
+comma separated list, or `--random_datacenters` with the number of datacenters to select at random. They only apply to
+`-r all_replicated_ranges`, cannot be given together, and replace both of the configured options. The datacenter of the
+node is always repaired, and `--random_datacenters 0` repairs only that. The request is kept in memory, so if ecChronos
+is restarted while the repair is running, it continues with the configured datacenters.
+
+```cmd
+ecctool run-repair --all -r all_replicated_ranges --datacenters dc2,dc3
+ecctool run-repair --all -r all_replicated_ranges --random_datacenters 1
+```
+
 Columns are as follows:
 
 The `NodeID` of the Cassandra instance the responsible ecChronos is connected to.

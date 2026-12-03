@@ -272,7 +272,9 @@ class RepairSchedulerRequest(RestRequest):
         allnodes="false",
         force_repair_twcs="false",
         force_repair_disabled="false",
-    ):  # pylint: disable=too-many-arguments, too-many-positional-arguments
+        datacenters=None,
+        random_datacenters=None,
+    ):  # pylint: disable=too-many-arguments, too-many-positional-arguments, too-many-locals
         request_url = RepairSchedulerRequest.repair_run_url
         separator = "?"
         if node_id:
@@ -294,6 +296,12 @@ class RepairSchedulerRequest(RestRequest):
             separator = "&"
         if force_repair_disabled is True:
             request_url += separator + "forceRepairDisabled=true"
+            separator = "&"
+        if datacenters:
+            request_url += separator + "dataCenters=" + ",".join(quote(x, safe="") for x in datacenters)
+            separator = "&"
+        if random_datacenters is not None:
+            request_url += separator + "randomDataCenters=" + str(random_datacenters)
             separator = "&"
         result = self.request(request_url, "POST")
         if result.is_successful():

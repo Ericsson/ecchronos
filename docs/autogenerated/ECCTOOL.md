@@ -539,8 +539,10 @@ Triggers a manual repair in ecChronos. This will be done through the Cassandra J
 
 ```console
 usage: ecctool run-repair [-h] [-c COLUMNS] [-n NODE] [-u URL] [-T TIMEOUT]
-                          [-o OUTPUT] [-r REPAIR_TYPE] [-f] [-e] [-a]
-                          [-k KEYSPACE] [-t TABLE]
+                          [-o OUTPUT] [-r REPAIR_TYPE]
+                          [--datacenters DATACENTERS]
+                          [--random_datacenters RANDOM_DATACENTERS] [-f] [-e]
+                          [-a] [-k KEYSPACE] [-t TABLE]
 ```
 
 
@@ -570,6 +572,14 @@ output formats: json, table (default)
 
 ### -r &lt;repair_type&gt;, --repair_type &lt;repair_type&gt;
 type of repair (accepted values: vnode, parallel_vnode, incremental, primary_range and all_replicated_ranges)
+
+
+### --datacenters &lt;datacenters&gt;
+comma separated datacenters to repair, instead of the ones that are configured (only for repair type all_replicated_ranges). The local datacenter is always repaired
+
+
+### --random_datacenters &lt;random_datacenters&gt;
+number of random datacenters to repair, instead of the datacenters that are configured (only for repair type all_replicated_ranges). The local datacenter is always repaired
 
 
 ### -f, --forceRepairTWCS

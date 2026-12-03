@@ -16,6 +16,7 @@ package com.ericsson.bss.cassandra.ecchronos.rest;
 
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.connection.DistributedNativeConnectionProvider;
+import com.ericsson.bss.cassandra.ecchronos.core.repair.config.DataCenterSelection;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.OnDemandRepairJobView;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.OnDemandRepairScheduler;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.types.OnDemandRepair;
@@ -140,6 +141,7 @@ public final class OnDemandRepairJobOrchestrator
      * @param all whether to target all nodes in the cluster.
      * @param forceRepairTWCS whether to force repair of TWCS tables.
      * @param forceRepairDisabled whether to force repair of disabled tables.
+     * @param dataCenters the datacenters of the repair, empty to use the configured ones.
      * @return a list of scheduled on-demand repairs.
      */
     public List<OnDemandRepair> runRepair(
@@ -149,7 +151,8 @@ public final class OnDemandRepairJobOrchestrator
             final RepairType repairType,
             final boolean all,
             final boolean forceRepairTWCS,
-            final boolean forceRepairDisabled)
+            final boolean forceRepairDisabled,
+            final DataCenterSelection dataCenters)
     {
         try
         {
@@ -160,10 +163,10 @@ public final class OnDemandRepairJobOrchestrator
             if (keyspace != null)
             {
                 return getOnDemandRepairsForKeyspace(keyspace, table, repairType, nodeUUID,
-                        forceRepairTWCS, forceRepairDisabled);
+                        forceRepairTWCS, forceRepairDisabled, dataCenters);
             }
             return runLocalOrCluster(nodeUUID, repairType, myTableReferenceFactory.forCluster(),
-                    forceRepairTWCS, forceRepairDisabled);
+                    forceRepairTWCS, forceRepairDisabled, dataCenters);
         }
         catch (EcChronosException e)
         {
@@ -177,7 +180,8 @@ public final class OnDemandRepairJobOrchestrator
             final RepairType repairType,
             final UUID nodeUUID,
             final boolean forceRepairTWCS,
-            final boolean forceRepairDisabled) throws EcChronosException
+            final boolean forceRepairDisabled,
+            final DataCenterSelection dataCenters) throws EcChronosException
     {
         if (table != null)
         {
@@ -198,10 +202,10 @@ public final class OnDemandRepairJobOrchestrator
                         "Table " + keyspace + "." + table + " is disabled");
             }
             return runLocalOrCluster(nodeUUID, repairType,
-                    Collections.singleton(tableReference), forceRepairTWCS, forceRepairDisabled);
+                    Collections.singleton(tableReference), forceRepairTWCS, forceRepairDisabled, dataCenters);
         }
         return runLocalOrCluster(nodeUUID, repairType,
-                myTableReferenceFactory.forKeyspace(keyspace), forceRepairTWCS, forceRepairDisabled);
+                myTableReferenceFactory.forKeyspace(keyspace), forceRepairTWCS, forceRepairDisabled, dataCenters);
     }
 
     private List<OnDemandRepair> runLocalOrCluster(
@@ -209,7 +213,8 @@ public final class OnDemandRepairJobOrchestrator
             final RepairType repairType,
             final Set<TableReference> tables,
             final boolean forceRepairTWCS,
-            final boolean forceRepairDisabled) throws EcChronosException
+            final boolean forceRepairDisabled,
+            final DataCenterSelection dataCenters) throws EcChronosException
     {
         Collection<Node> availableNodes;
         if (nodeID == null)
@@ -229,8 +234,8 @@ public final class OnDemandRepairJobOrchestrator
             {
                 if (myValidator.isRepairableTable(forceRepairTWCS, forceRepairDisabled, tableReference, eachNode))
                 {
-                    onDemandRepairs.add(new OnDemandRepair(
-                            myOnDemandRepairScheduler.scheduleJob(tableReference, repairType, eachNode.getHostId())));
+                    onDemandRepairs.add(new OnDemandRepair(myOnDemandRepairScheduler.scheduleJob(
+                            tableReference, repairType, eachNode.getHostId(), dataCenters)));
                 }
             }
         }

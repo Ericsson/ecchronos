@@ -30,6 +30,7 @@ import com.google.common.base.Preconditions;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,8 +41,9 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *     <li>{@link RepairType#PRIMARY_RANGE}: all primary ranges of the node, like {@code nodetool repair -pr}.</li>
  *     <li>{@link RepairType#ALL_REPLICATED_RANGES}: every range the node replicates, with the replicas in all
- *     datacenters, like {@code nodetool repair} without {@code -pr}. The only difference to the other type is the
- *     {@code primaryRange} option.</li>
+ *     datacenters, like {@code nodetool repair} without {@code -pr}, or in the datacenters it is restricted to, like
+ *     {@code nodetool repair -dc}. The differences to the other type are the {@code primaryRange} option and the
+ *     {@code dataCenters} option.</li>
  * </ul>
  * The repair is a full (not incremental) repair that is not limited to token ranges or hosts: Cassandra rejects a
  * primary range repair combined with {@code ranges} or {@code hosts}, and the other type repairs everything the
@@ -61,6 +63,7 @@ public class SingleSessionRepairTask extends RepairTask
 
     private final RepairHistory.RepairSession myRepairSession;
     private final RepairType myRepairType;
+    private final Set<String> myDataCenters;
 
     /**
      * Constructs a SingleSessionRepairTask that records its execution in {@code ecchronos.repair_history}.
@@ -75,8 +78,12 @@ public class SingleSessionRepairTask extends RepairTask
      * @param historyNode the node used as {@code node_id} of the history session. Must not be {@code null}.
      * @param jobId the id of the owning repair job. Must not be {@code null}.
      * @param participants the participants recorded for the session. Must contain {@code historyNode}.
+     * @param dataCenters the datacenters the repair involves, which must include the datacenter of the node the repair
+     *        is started on, or empty to involve every datacenter the table is replicated to. Only
+     *        {@link RepairType#ALL_REPLICATED_RANGES} can be restricted to datacenters, Cassandra refuses it for
+     *        {@link RepairType#PRIMARY_RANGE}.
      */
-    public SingleSessionRepairTask(
+    public SingleSessionRepairTask(//NOPMD ExcessiveParameterList - carries what the repair group has decided for one repair: its type, node, history session and datacenters
             final RepairType repairType,
             final UUID currentNode,
             final DistributedJmxProxyFactory jmxProxyFactory,
@@ -86,7 +93,8 @@ public class SingleSessionRepairTask extends RepairTask
             final RepairHistory repairHistory,
             final Node historyNode,
             final UUID jobId,
-            final Set<DriverNode> participants)
+            final Set<DriverNode> participants,
+            final Set<String> dataCenters)
     {
         super(currentNode, jmxProxyFactory, tableReference, repairConfiguration, tableRepairMetrics,
                 jmxProxyFactory.getMaxWaitTimeInMinutes());
@@ -95,6 +103,10 @@ public class SingleSessionRepairTask extends RepairTask
         Preconditions.checkArgument(
                 repairType == RepairType.PRIMARY_RANGE || repairType == RepairType.ALL_REPLICATED_RANGES,
                 "Not a repair type of one session per node: %s", repairType);
+        Preconditions.checkNotNull(dataCenters, "Datacenters must be set");
+        Preconditions.checkArgument(dataCenters.isEmpty() || repairType == RepairType.ALL_REPLICATED_RANGES,
+                "Only %s can be restricted to datacenters, not %s", RepairType.ALL_REPLICATED_RANGES, repairType);
+        myDataCenters = new TreeSet<>(dataCenters);
         // The type is given by the job and not taken from the configuration, so the history row is always typed as
         // the repair that was run and is recognised as such by the vnode repair state.
         myRepairSession = repairHistory.newSession(historyNode, tableReference, jobId, FULL_RANGE_MARKER,
@@ -116,6 +128,10 @@ public class SingleSessionRepairTask extends RepairTask
         options.put(RepairOptions.COLUMNFAMILIES_KEY, getTableReference().getTable());
         options.put(RepairOptions.INCREMENTAL_KEY, Boolean.toString(false));
         options.put(RepairOptions.UNREPLICATED_KEY, Boolean.toString(true));
+        if (!myDataCenters.isEmpty())
+        {
+            options.put(RepairOptions.DATACENTERS_KEY, String.join(",", myDataCenters));
+        }
         // No RANGES_KEY and no HOSTS_KEY: Cassandra rejects them together with primaryRange, and without it the
         // ranges are the ones the node replicates.
         return options;

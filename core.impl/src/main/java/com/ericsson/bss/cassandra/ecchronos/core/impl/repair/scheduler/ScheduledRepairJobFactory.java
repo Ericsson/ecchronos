@@ -122,7 +122,11 @@ public final class ScheduledRepairJobFactory
     {
         if (repairConfiguration.getRepairType() == RepairType.ALL_REPLICATED_RANGES)
         {
-            myReplicatedRangesCoverage.ifPresent(coverage -> coverage.warnIfUncovered(node, tableReference));
+            myReplicatedRangesCoverage.ifPresent(coverage ->
+            {
+                coverage.warnIfUncovered(node, tableReference);
+                coverage.warnIfDataCentersAreNotReplicatedTo(node, tableReference, repairConfiguration);
+            });
         }
     }
 

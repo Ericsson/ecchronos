@@ -15,6 +15,7 @@
 package com.ericsson.bss.cassandra.ecchronos.rest;
 
 import com.ericsson.bss.cassandra.ecchronos.connection.DistributedNativeConnectionProvider;
+import com.ericsson.bss.cassandra.ecchronos.core.repair.config.DataCenterSelection;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.OnDemandRepairScheduler;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.types.OnDemandRepair;
 import com.ericsson.bss.cassandra.ecchronos.core.table.ReplicatedTableProvider;
@@ -128,9 +129,19 @@ public class OnDemandRepairManagementRESTImpl implements OnDemandRepairManagemen
             final boolean forceRepairTWCS,
             @RequestParam(required = false, defaultValue = "false")
             @Parameter(description = "Force repair of tables disabled in the schedule .")
-            final boolean forceRepairDisabled)
+            final boolean forceRepairDisabled,
+            @RequestParam(required = false)
+            @Parameter(description = "Comma separated datacenters to repair, replacing the configured ones. "
+                    + "The local datacenter is always repaired. Only for repairType all_replicated_ranges.")
+            final List<String> dataCenters,
+            @RequestParam(required = false)
+            @Parameter(description = "Number of random datacenters to repair, replacing the configured ones. "
+                    + "The local datacenter is always repaired. Only for repairType all_replicated_ranges.")
+            final Integer randomDataCenters)
     {
+        RepairType type = myValidator.getRepairTypeOrDefault(repairType);
+        DataCenterSelection selection = myValidator.getDataCenterSelection(type, dataCenters, randomDataCenters);
         return ResponseEntity.ok(myOrchestrator.runRepair(nodeID, keyspace, table,
-                myValidator.getRepairTypeOrDefault(repairType), all, forceRepairTWCS, forceRepairDisabled));
+                type, all, forceRepairTWCS, forceRepairDisabled, selection));
     }
 }

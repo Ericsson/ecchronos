@@ -16,6 +16,7 @@ package com.ericsson.bss.cassandra.ecchronos.core.impl.repair;
 
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.incremental.IncrementalRepairTask;
+import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.singlesession.DataCenterSelector;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.singlesession.SingleSessionRepairTask;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.metrics.CassandraMetrics;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode.VnodeRepairTask;
@@ -51,6 +52,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -64,11 +66,13 @@ public class RepairGroup extends ScheduledTask
     private static final Logger LOG = LoggerFactory.getLogger(RepairGroup.class);
     private static final String LOCK_METADATA_KEYSPACE = "keyspace";
     private static final String LOCK_METADATA_TABLE = "table";
+    private static final DataCenterSelector DEFAULT_DATA_CENTER_SELECTOR = new DataCenterSelector();
 
     private final TableReference myTableReference;
     private final RepairHistory myRepairHistory;
     private final RepairConfiguration myRepairConfiguration;
     private final ReplicaRepairGroup myReplicaRepairGroup;
+    private final Set<String> myDataCenters;
     private final DistributedJmxProxyFactory myJmxProxyFactory;
     private final TableRepairMetrics myTableRepairMetrics;
     private final List<TableRepairPolicy> myRepairPolicies;
@@ -94,8 +98,6 @@ public class RepairGroup extends ScheduledTask
 
         myRepairConfiguration = Preconditions
                 .checkNotNull(builder.myRepairConfiguration, "Repair configuration must be set");
-        myReplicaRepairGroup = copyReplicaRepairGroup(Preconditions
-                .checkNotNull(builder.myReplicaRepairGroup, "Replica repair group must be set"));
         myJmxProxyFactory = Preconditions
                 .checkNotNull(builder.myJmxProxyFactory, "Jmx proxy factory must be set");
         myTableRepairMetrics = Preconditions
@@ -112,6 +114,14 @@ public class RepairGroup extends ScheduledTask
                     .checkNotNull(builder.myRepairHistory, "Repair History must be set");
         myNode = Preconditions
                     .checkNotNull(builder.myNode, "Node must be set");
+        ReplicaRepairGroup replicaRepairGroup = copyReplicaRepairGroup(Preconditions
+                .checkNotNull(builder.myReplicaRepairGroup, "Replica repair group must be set"));
+        // Selected once, here: the locks of the repair, the participants and the repair command must all be for the
+        // same datacenters, and the locks are taken before the command is made.
+        Optional<Set<String>> dataCenters = selectDataCenters(builder, replicaRepairGroup);
+        myDataCenters = dataCenters.orElse(Collections.emptySet());
+        myReplicaRepairGroup = dataCenters.map(selected -> restrictTo(replicaRepairGroup, selected))
+                .orElse(replicaRepairGroup);
         myTokensPerRepair = switch (myRepairConfiguration.getRepairType())
         {
             case VNODE -> Preconditions.checkNotNull(builder.myTokensPerRepair, "Tokens per repair must be set");
@@ -269,7 +279,8 @@ public class RepairGroup extends ScheduledTask
                 myRepairHistory,
                 myNode,
                 myJobId,
-                participants));
+                participants,
+                myDataCenters));
         return tasks;
     }
 
@@ -338,6 +349,53 @@ public class RepairGroup extends ScheduledTask
         return allowedParticipants;
     }
 
+    /**
+     * The datacenters a repair involves, if the repair configuration restricts them, which only a repair of type
+     * ALL_REPLICATED_RANGES can be. Includes the datacenter of the node that runs the repair.
+     */
+    private static Optional<Set<String>> selectDataCenters(final Builder builder, final ReplicaRepairGroup group)
+    {
+        if (builder.myRepairConfiguration.getRepairType() != RepairType.ALL_REPLICATED_RANGES
+                || group.replicas() == null)
+        {
+            return Optional.empty();
+        }
+        if (!builder.myRepairConfiguration.isDataCenterRestricted())
+        {
+            return Optional.empty();
+        }
+        String localDataCenter = builder.myNode.getDatacenter();
+        if (localDataCenter == null)
+        {
+            // Not guessed: all datacenters would repair more than the configuration asks for.
+            throw new IllegalStateException(String.format(
+                    "The datacenter of node %s is not known, so the datacenters to repair %s with cannot be selected",
+                    builder.myNode.getHostId(), builder.myTableReference));
+        }
+        Optional<Set<String>> selected = builder.myDataCenterSelector.select(localDataCenter,
+                group.getDataCenters(), builder.myRepairConfiguration);
+        selected.ifPresent(dataCenters -> LOG.debug("Repair of {} involves datacenters {}",
+                builder.myTableReference, dataCenters));
+        return selected;
+    }
+
+    /**
+     * The replicas of a replica repair group in the given datacenters. The locks and the participants of a repair
+     * are taken from the replicas, so a repair only locks the datacenters it involves.
+     */
+    private static ReplicaRepairGroup restrictTo(final ReplicaRepairGroup group, final Set<String> dataCenters)
+    {
+        Set<DriverNode> replicas = new HashSet<>();
+        for (DriverNode replica : group.replicas())
+        {
+            if (dataCenters.contains(replica.getDatacenter()))
+            {
+                replicas.add(replica);
+            }
+        }
+        return new ReplicaRepairGroup(replicas, group.vnodes(), group.lastCompletedAt());
+    }
+
     private static ReplicaRepairGroup copyReplicaRepairGroup(final ReplicaRepairGroup original)
     {
         return new ReplicaRepairGroup(
@@ -375,6 +433,7 @@ public class RepairGroup extends ScheduledTask
         private RepairResourceFactory myRepairResourceFactory;
         private TimeBasedRunPolicy myTimeBasedRunPolicy;
         private CassandraMetrics myCassandraMetrics;
+        private DataCenterSelector myDataCenterSelector = DEFAULT_DATA_CENTER_SELECTOR;
 
         /**
          * Default constructor.
@@ -513,6 +572,19 @@ public class RepairGroup extends ScheduledTask
         public Builder withJobId(final UUID jobId)
         {
             myJobId = jobId;
+            return this;
+        }
+
+        /**
+         * Build with the selector of the datacenters a repair of type ALL_REPLICATED_RANGES involves, when they are
+         * restricted by the repair configuration. Every group makes its own selection with it.
+         *
+         * @param dataCenterSelector the selector.
+         * @return Builder
+         */
+        public Builder withDataCenterSelector(final DataCenterSelector dataCenterSelector)
+        {
+            myDataCenterSelector = dataCenterSelector;
             return this;
         }
 

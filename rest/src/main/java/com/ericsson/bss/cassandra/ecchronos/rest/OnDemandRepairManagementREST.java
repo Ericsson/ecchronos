@@ -55,9 +55,13 @@ public interface OnDemandRepairManagementREST
      * @param all run for all nodes, must be true if nodeID is missing (optional)
      * @param forceRepairTWCS Force repair of TWCS tables, which are normally ignored.
      * @param forceRepairDisabled Force repair of tables disabled in the schedule.
+     * @param dataCenters The datacenters to repair, replacing the configured ones. Only for ALL_REPLICATED_RANGES (optional)
+     * @param randomDataCenters The number of random datacenters to repair, replacing the configured ones. Only for
+     *        ALL_REPLICATED_RANGES (optional)
      * @return A JSON representation of {@link OnDemandRepair}
      */
     ResponseEntity<List<OnDemandRepair>> runRepair(
-            String nodeID, String keyspace, String table, RepairType repairType, boolean all, boolean forceRepairTWCS, boolean forceRepairDisabled);
+            String nodeID, String keyspace, String table, RepairType repairType, boolean all, boolean forceRepairTWCS,
+            boolean forceRepairDisabled, List<String> dataCenters, Integer randomDataCenters);
 }
 

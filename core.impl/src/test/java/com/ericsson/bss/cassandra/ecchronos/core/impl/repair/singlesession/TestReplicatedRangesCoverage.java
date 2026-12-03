@@ -26,9 +26,11 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
+import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
+import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import java.time.Clock;
@@ -258,12 +260,178 @@ public class TestReplicatedRangesCoverage
         assertThat(warnings()).hasSize(2);
     }
 
+    // --- datacenters of the repair configuration ---------------------------------------------------
+
+    private DriverNode replicaIn(final String dataCenter)
+    {
+        DriverNode node = mock(DriverNode.class);
+        when(node.getDatacenter()).thenReturn(dataCenter);
+        return node;
+    }
+
+    private void replicatedTo(final String... dataCenters)
+    {
+        ImmutableSet.Builder<DriverNode> replicas = ImmutableSet.builder();
+        for (String dataCenter : dataCenters)
+        {
+            replicas.add(replicaIn(dataCenter));
+        }
+        when(myReplicationState.getReplicas(any(), any())).thenReturn(replicas.build());
+    }
+
+    private static RepairConfiguration withDataCenters(final String... dataCenters)
+    {
+        return RepairConfiguration.newBuilder()
+                .withRepairType(RepairType.ALL_REPLICATED_RANGES)
+                .withDataCenters(List.of(dataCenters))
+                .build();
+    }
+
+    @Test
+    public void testNoWarningWhenTheListedDataCentersAreReplicatedTo()
+    {
+        replicatedTo("dc1", "dc2", "dc3");
+
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("dc2", "dc3"));
+
+        assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    public void testAMisspelledDataCenterIsWarnedAboutByName()
+    {
+        replicatedTo("datacenter1", "datacenter2");
+
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("datacenter2", "datacentre3"));
+
+        assertThat(warnings()).hasSize(1);
+        String message = warnings().get(0).getFormattedMessage();
+        assertThat(message).contains("keyspace").contains("[datacentre3]").doesNotContain("[datacentre3, ");
+        assertThat(message).contains("case sensitive").contains("[datacenter1, datacenter2]");
+    }
+
+    @Test
+    public void testADataCenterInTheWrongCaseIsWarnedAbout()
+    {
+        replicatedTo("dc1", "dc2");
+
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("DC2"));
+
+        assertThat(warnings()).hasSize(1);
+        assertThat(warnings().get(0).getFormattedMessage()).contains("[DC2]");
+    }
+
+    @Test
+    public void testNoDataCenterWarningWithoutListedDataCenters()
+    {
+        replicatedTo("dc1");
+        RepairConfiguration random = RepairConfiguration.newBuilder()
+                .withRepairType(RepairType.ALL_REPLICATED_RANGES).withRandomDataCenters(5).build();
+        RepairConfiguration unrestricted = RepairConfiguration.newBuilder()
+                .withRepairType(RepairType.ALL_REPLICATED_RANGES).build();
+
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, random);
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, unrestricted);
+
+        assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    public void testTheDataCenterWarningIsGivenOncePerKeyspaceAndNotPerTable()
+    {
+        replicatedTo("dc1");
+
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("dc9"));
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myOtherTable, withDataCenters("dc9"));
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeB, myTable, withDataCenters("dc9"));
+
+        assertThat(warnings()).hasSize(1);
+    }
+
+    @Test
+    public void testTheDataCenterWarningIsRepeatedAfterTheInterval()
+    {
+        replicatedTo("dc1");
+
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("dc9"));
+        myNow += ReplicatedRangesCoverage.REWARN_INTERVAL_MS - 1;
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("dc9"));
+        assertThat(warnings()).hasSize(1);
+
+        myNow += 1;
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("dc9"));
+        assertThat(warnings()).hasSize(2);
+    }
+
+    @Test
+    public void testAnotherMisspelledDataCenterIsWarnedAboutAtOnce()
+    {
+        replicatedTo("dc1");
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("dc9"));
+
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("dc8"));
+
+        assertThat(warnings()).hasSize(2);
+    }
+
+    @Test
+    public void testADataCenterNameThatWasFixedIsForgottenSoItIsWarnedAboutAtOnceIfItComesBack()
+    {
+        replicatedTo("dc1", "dc2");
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("dc9"));
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("dc2"));
+
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("dc9"));
+
+        assertThat(warnings()).hasSize(2);
+    }
+
+    @Test
+    public void testAFailureToReadTheReplicasDoesNotFailTheDataCenterCheck()
+    {
+        when(myReplicationState.getReplicas(any(), any())).thenThrow(new IllegalStateException("no token map"));
+
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("dc9"));
+
+        assertThat(warnings()).isEmpty();
+    }
+
     @Test
     public void testAFailureToReadTheTokenMapDoesNotFailTheCaller()
     {
         when(myReplicationState.getTokenRanges(any(), any())).thenThrow(new IllegalStateException("no token map"));
 
         myCoverage.warnIfUncovered(myNodeA, myTable);
+
+        assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    public void testAnyRuntimeExceptionWhileReadingTheTokenMapDoesNotFailTheCaller()
+    {
+        when(myReplicationState.getTokenRanges(any(), any())).thenThrow(new NullPointerException("no node"));
+
+        myCoverage.warnIfUncovered(myNodeA, myTable);
+
+        org.mockito.Mockito.doThrow(new UnsupportedOperationException("no map"))
+                .when(myReplicationState).getTokenRanges(any(), any());
+
+        myCoverage.warnIfUncovered(myNodeA, myTable);
+
+        assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    public void testAnyRuntimeExceptionWhileReadingTheReplicasDoesNotFailTheDataCenterCheck()
+    {
+        when(myReplicationState.getReplicas(any(), any())).thenThrow(new NullPointerException("no node"));
+
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("dc9"));
+
+        org.mockito.Mockito.doThrow(new UnsupportedOperationException("no map"))
+                .when(myReplicationState).getReplicas(any(), any());
+
+        myCoverage.warnIfDataCentersAreNotReplicatedTo(myNodeA, myTable, withDataCenters("dc9"));
 
         assertThat(warnings()).isEmpty();
     }

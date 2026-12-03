@@ -43,6 +43,8 @@ import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.TransientRepairExce
 import com.google.common.collect.ImmutableSet;
 
 import java.lang.reflect.Method;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -100,8 +102,13 @@ public class TestSingleSessionRepairTask
 
     private SingleSessionRepairTask newTask(final RepairType repairType)
     {
+        return newTask(repairType, Set.of());
+    }
+
+    private SingleSessionRepairTask newTask(final RepairType repairType, final Set<String> dataCenters)
+    {
         return new SingleSessionRepairTask(repairType, myNodeId, myJmxProxyFactory, myTableReference, myRepairConfiguration,
-                myTableRepairMetrics, myRepairHistory, myHistoryNode, myJobId, myParticipants);
+                myTableRepairMetrics, myRepairHistory, myHistoryNode, myJobId, myParticipants, dataCenters);
     }
 
     @SuppressWarnings("unchecked")
@@ -145,6 +152,53 @@ public class TestSingleSessionRepairTask
                 .containsEntry(RepairOptions.COLUMNFAMILIES_KEY, "table")
                 .containsEntry(RepairOptions.PARALLELISM_KEY, RepairParallelism.PARALLEL.getName())
                 .containsEntry(RepairOptions.UNREPLICATED_KEY, "true");
+    }
+
+    @Test
+    public void testWithoutDataCentersThereIsNoDataCentersOption() throws Exception
+    {
+        assertThat(optionsOf(newTask(RepairType.ALL_REPLICATED_RANGES)))
+                .doesNotContainKey(RepairOptions.DATACENTERS_KEY);
+        assertThat(optionsOf(newTask(RepairType.PRIMARY_RANGE))).doesNotContainKey(RepairOptions.DATACENTERS_KEY);
+    }
+
+    @Test
+    public void testDataCentersAreSentAsACommaSeparatedListInOrder() throws Exception
+    {
+        // A set that iterates in another order than the one the datacenters are sent in. Set.of does not do that
+        // reliably, its order changes between runs.
+        Set<String> unsorted = new LinkedHashSet<>(List.of("datacenter3", "datacenter1", "datacenter2"));
+        Map<String, String> options = optionsOf(newTask(RepairType.ALL_REPLICATED_RANGES, unsorted));
+
+        assertThat(options).containsEntry(RepairOptions.DATACENTERS_KEY, "datacenter1,datacenter2,datacenter3");
+    }
+
+    @Test
+    public void testASingleDataCenterIsSentAlone() throws Exception
+    {
+        Map<String, String> options = optionsOf(newTask(RepairType.ALL_REPLICATED_RANGES, Set.of("datacenter1")));
+
+        assertThat(options).containsEntry(RepairOptions.DATACENTERS_KEY, "datacenter1");
+    }
+
+    @Test
+    public void testRestrictingToDataCentersChangesNothingElseInTheOptions() throws Exception
+    {
+        Map<String, String> restricted = optionsOf(newTask(RepairType.ALL_REPLICATED_RANGES, Set.of("datacenter1")));
+        Map<String, String> unrestricted = optionsOf(newTask(RepairType.ALL_REPLICATED_RANGES));
+
+        restricted.remove(RepairOptions.DATACENTERS_KEY);
+        assertThat(restricted).isEqualTo(unrestricted);
+        assertThat(restricted).containsEntry(RepairOptions.PRIMARY_RANGE_KEY, "false")
+                .doesNotContainKeys(RepairOptions.RANGES_KEY, RepairOptions.HOSTS_KEY);
+    }
+
+    @Test
+    public void testPrimaryRangeRepairCannotBeRestrictedToDataCenters()
+    {
+        // Cassandra refuses a primary range repair of other datacenters than the local one.
+        assertThatExceptionOfType(IllegalArgumentException.class)
+                .isThrownBy(() -> newTask(RepairType.PRIMARY_RANGE, Set.of("datacenter1")));
     }
 
     @Test
