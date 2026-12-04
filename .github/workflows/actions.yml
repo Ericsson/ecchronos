@@ -1,13 +1,18 @@
 name: Test report
 
+# The python-unit-tests, unit-tests and style-check jobs are also run, in smaller form, by quick-checks.yml on pushes to
+# non-master branches. Keep their steps in sync with the corresponding jobs in quick-checks.yml.
+
 on:
   workflow_dispatch:
-    paths-ignore:
-      - '**.md'
   pull_request:
     paths-ignore:
       - '**.md'
+  # Only master runs on push. PR branches are tested by the pull_request event alone, so each PR commit gets one
+  # full run instead of a push run and a pull_request run. Pushes to other branches run the smaller
+  # quick-checks.yml workflow; the full suite can be started on any branch with workflow_dispatch.
   push:
+    branches: [master]
     paths-ignore:
       - '**.md'
 
@@ -16,12 +21,21 @@ env:
 
 permissions: read-all
 
+# One run per PR (or per branch for push/workflow_dispatch) at a time; a newer run cancels the older one.
+# The PR number is used rather than the branch name, so a fork PR whose branch is also called "master" can never
+# share a group with, and cancel, a run on master.
+# Runs on master are never cancelled, so every commit there gets a complete result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
 jobs:
   python-unit-tests:
     # The cluster-free ecctool unit tests. They need neither Java, Maven nor Docker, so they run once per
     # workflow run in their own job instead of in every entry of the matrix below.
     # --noconftest is required: conftest.py imports global_variables.py, which needs the cluster test environment.
     # Keep the command in sync with the python-unit suite in scripts/run-ci.sh and with docs/TESTS.md.
+    # Keep the steps in sync with the python-unit-tests job in quick-checks.yml.
     name: "Python unit tests"
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -92,12 +106,134 @@ jobs:
           done
           exit 1
 
+  unit-tests:
+    # Python is not needed, so that setup step is left out. Docker Compose and the Cassandra heap limits ARE
+    # needed: cassandra-test-image's TestCassandraCluster starts the 4-node compose cluster during "mvn test".
+    # The install step is kept because the test-scoped cassandra-test-image-agent artifacts (including the
+    # "tests" classifier) must be resolvable.
+    # Keep the steps in sync with the unit-tests job in quick-checks.yml.
+    needs: warm-maven-cache
+    # Runs on JDK ${{ matrix.java }} and compiles to the matching bytecode target (-Djava.version).
+    # JDK 17 -> target 17 and JDK 21 -> target 21.
+    # The name matches the former matrix job name, so existing required status checks keep working.
+    name: "Unit tests - Java ${{ matrix.java }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [17, 21]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Restore only: the cache is saved by the warm-maven-cache job (shared by all JDKs).
+      - name: Restore local Maven repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: build-${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            build-${{ runner.os }}-maven-
+
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: 'temurin'
+
+      - name: install dependencies
+        run: mvn install -Pbuild-cassandra-test-jar -DskipTests=true
+
+      # MAX_HEAP_SIZE/HEAP_NEWSIZE are read by docker-compose.yml; the default (3G per node) is too much for the runner.
+      - name: Set memory limits
+        run: |
+          echo "MAX_HEAP_SIZE=1536M" >> $GITHUB_ENV
+          echo "HEAP_NEWSIZE=200M" >> $GITHUB_ENV
+          echo "MAVEN_OPTS=$MAVEN_OPTS -Xmx1g" >> $GITHUB_ENV
+
+      # Testcontainers' DockerComposeContainer runs the standalone "docker-compose" binary, which the runner image
+      # does not provide (it only has the "docker compose" plugin). Without this step: "Local Docker Compose not found".
+      - name: Set up Docker Compose
+        uses: KengoTODA/actions-setup-docker-compose@b09fb2b902df45b91982bc46858188f2a714ee5f # v1.2.11
+        with:
+          version: '2.31.0'
+
+      # net.bytebuddy.experimental=true lets Mockito/ByteBuddy run on JDK 21.
+      - run: mvn test jacoco:report -Djava.version=$JAVA_VERSION -Dnet.bytebuddy.experimental=true -B
+        id: tests
+        env:
+          JAVA_VERSION: ${{ matrix.java }}
+
+      - name: Diagnose OOM kills
+        if: ${{ failure() && steps.tests.conclusion == 'failure' }}
+        run: |
+          free -m
+          sudo dmesg | grep -i -E "killed process|out of memory" || echo "No OOM kills found in dmesg"
+          docker ps -a --format '{{.Names}}\t{{.Status}}' || true
+          docker inspect --format '{{.Name}} OOMKilled={{.State.OOMKilled}} ExitCode={{.State.ExitCode}}' $(docker ps -aq) 2>/dev/null || true
+          echo "::group::Full dmesg"
+          sudo dmesg -T || true
+          echo "::endgroup::"
+
+      - name: Upload artifacts
+        if: ${{ failure() && steps.tests.conclusion == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Unit tests - Java ${{ matrix.java }}-surefire-reports
+          path: ./**/target/surefire-reports/
+          if-no-files-found: 'ignore'
+
+  style-check:
+    # Style, license, PMD, CPD and javadoc results do not depend on the runtime JDK, so this runs on JDK 17 only.
+    # The name matches the former "Style check - Java 17" matrix job, so existing required status checks keep
+    # working. The former "Style check - Java 21" check no longer exists; remove it from required checks.
+    # Keep the steps in sync with the style-check job in quick-checks.yml.
+    needs: warm-maven-cache
+    name: "Style check - Java 17"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Restore only: the cache is saved by the warm-maven-cache job.
+      - name: Restore local Maven repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: build-${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            build-${{ runner.os }}-maven-
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 17
+          distribution: 'temurin'
+
+      - name: install dependencies
+        run: mvn install -Pbuild-cassandra-test-jar -DskipTests=true
+
+      - name: Set memory limits
+        run: echo "MAVEN_OPTS=$MAVEN_OPTS -Xmx1g" >> $GITHUB_ENV
+
+      - run: mvn test-compile com.mycila:license-maven-plugin:check pmd:pmd pmd:cpd pmd:check pmd:cpd-check javadoc:jar -Djava.version=17 -Dnet.bytebuddy.experimental=true -B
+
   tests:
     needs: warm-maven-cache
-    # Each job runs on JDK ${{ matrix.java }} and compiles to the matching
-    # bytecode target (-Djava.version=${{ matrix.java }}). Runtime and target are
-    # paired, so we test exactly: JDK 17 -> target 17 and JDK 21 -> target 21.
-    name: "${{ matrix.suite.name }} - Java ${{ matrix.java }}"
+    # Integration suites. Each job runs on JDK ${{ matrix.java }} and compiles to the matching
+    # bytecode target (-Djava.version=${{ matrix.java }}).
+    # Unit tests and the style check run in the separate unit-tests and style-check jobs above.
+    #
+    # The Cassandra containers do not depend on the runtime JDK, so most integration suites run on JDK 17 only.
+    # A subset also runs on JDK 21; see the java 21 entries under exclude below.
+    # To change that, edit the exclude list. The job names already contain the JDK version.
+    #
+    # The matrix is suite x mode:
+    #   suite: which integration suite to run (Maven profile, Cassandra version, module that holds the reports)
+    #   mode:  plain, Jolokia, or Jolokia with PEM certificates
+    # The job name is "<prefix><label><suffix> - Java <n>", e.g. "Jolokia Python integration - PEM - Java 17".
+    # It is identical to the names used before the matrix was restructured, so required status checks still match.
+    name: "${{ matrix.prefix }}${{ matrix.label }}${{ matrix.suffix }} - Java ${{ matrix.java }}"
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -105,73 +241,101 @@ jobs:
       matrix:
         java: [17, 21]
         suite:
-          - name: "Unit tests"
-            goals: 'test jacoco:report'
-          - name: "Style check"
-            goals: 'test-compile com.mycila:license-maven-plugin:check pmd:pmd pmd:cpd pmd:check pmd:cpd-check javadoc:jar'
-          - name: "Standalone integration 4.1"
-            goals: 'verify -P standalone-integration-tests -Dit.cassandra.version=4.1 -DskipUTs'
-            artifacts_dir: "standalone-integration/target"
-          - name: "Standalone integration 5.0"
-            goals: 'verify -P standalone-integration-tests -Dit.cassandra.version=5.0 -DskipUTs'
-            artifacts_dir: "standalone-integration/target"
-          - name: "Python integration"
-            goals: 'verify -P python-integration-tests -Dit.cassandra.version=5.0 -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Topology integration"
-            goals: 'verify -P topology-integration-tests -Dit.cassandra.version=5.0 -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "DatacenterAware Multi-Agent integration tests"
-            goals: 'verify -P multi-agent-datacenter-aware-integration-tests -Dit.cassandra.version=5.0 -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Incremental Repair integration tests"
-            goals: 'verify -P incremental-repair-integration-tests -Dit.cassandra.version=5.0 -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Primary Range Repair integration tests"
-            goals: 'verify -P primary-range-repair-integration-tests -Dit.cassandra.version=5.0 -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "All Replicated Ranges Repair integration tests"
-            goals: 'verify -P all-replicated-ranges-repair-integration-tests -Dit.cassandra.version=5.0 -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Jolokia Standalone integration 5.0"
-            goals: 'verify -P standalone-integration-tests -Dit.cassandra.version=5.0 -Dit.jolokia.enabled=true -DskipUTs'
-            artifacts_dir: "standalone-integration/target"
-          - name: "Jolokia Python integration"
-            goals: 'verify -P python-integration-tests -Dit.cassandra.version=5.0 -Dit.jolokia.enabled=true -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Jolokia Python integration - PEM"
-            goals: 'verify -P python-integration-tests -Dit.cassandra.version=5.0 -Dit.jolokia.enabled=true -Dit.jmx.pem.enabled=true -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Jolokia Topology integration"
-            goals: 'verify -P topology-integration-tests -Dit.cassandra.version=5.0 -Dit.jolokia.enabled=true -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Jolokia Topology integration - PEM"
-            goals: 'verify -P topology-integration-tests -Dit.cassandra.version=5.0 -Dit.jolokia.enabled=true -Dit.jmx.pem.enabled=true -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Jolokia DatacenterAware Multi-Agent integration tests"
-            goals: 'verify -P multi-agent-datacenter-aware-integration-tests -Dit.cassandra.version=5.0 -Dit.jolokia.enabled=true -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Jolokia DatacenterAware Multi-Agent integration tests - PEM"
-            goals: 'verify -P multi-agent-datacenter-aware-integration-tests -Dit.cassandra.version=5.0 -Dit.jolokia.enabled=true -Dit.jmx.pem.enabled=true -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Jolokia Incremental Repair integration tests"
-            goals: 'verify -P incremental-repair-integration-tests -Dit.cassandra.version=5.0 -Dit.jolokia.enabled=true -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Jolokia Primary Range Repair integration tests"
-            goals: 'verify -P primary-range-repair-integration-tests -Dit.cassandra.version=5.0 -Dit.jolokia.enabled=true -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Jolokia All Replicated Ranges Repair integration tests"
-            goals: 'verify -P all-replicated-ranges-repair-integration-tests -Dit.cassandra.version=5.0 -Dit.jolokia.enabled=true -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Jolokia Incremental Repair integration tests - PEM"
-            goals: 'verify -P incremental-repair-integration-tests -Dit.cassandra.version=5.0 -Dit.jolokia.enabled=true -Dit.jmx.pem.enabled=true -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Jolokia Primary Range Repair integration tests - PEM"
-            goals: 'verify -P primary-range-repair-integration-tests -Dit.cassandra.version=5.0 -Dit.jolokia.enabled=true -Dit.jmx.pem.enabled=true -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
-          - name: "Jolokia All Replicated Ranges Repair integration tests - PEM"
-            goals: 'verify -P all-replicated-ranges-repair-integration-tests -Dit.cassandra.version=5.0 -Dit.jolokia.enabled=true -Dit.jmx.pem.enabled=true -DskipUTs'
-            artifacts_dir: "ecchronos-binary/target"
+          - standalone-4-1
+          - standalone-5-0
+          - python
+          - topology
+          - datacenter-aware
+          - incremental
+          - primary-range
+          - all-replicated-ranges
+        mode:
+          - plain
+          - jolokia
+          - jolokia-pem
+        exclude:
+          # Cassandra 4.1 is only tested without Jolokia.
+          - suite: standalone-4-1
+            mode: jolokia
+          - suite: standalone-4-1
+            mode: jolokia-pem
+          # There is no PEM variant of the standalone suite.
+          - suite: standalone-5-0
+            mode: jolokia-pem
+          # JDK 21 only runs a subset: standalone-5-0 (plain), topology (plain) and python (jolokia, jolokia-pem).
+          # Everything else runs on JDK 17 only.
+          - java: 21
+            suite: standalone-4-1
+          - java: 21
+            suite: standalone-5-0
+            mode: jolokia
+          - java: 21
+            suite: datacenter-aware
+          - java: 21
+            suite: incremental
+          - java: 21
+            suite: primary-range
+          - java: 21
+            suite: all-replicated-ranges
+          - java: 21
+            suite: python
+            mode: plain
+          - java: 21
+            suite: topology
+            mode: jolokia
+          - java: 21
+            suite: topology
+            mode: jolokia-pem
+        include:
+          # Per-suite properties.
+          - suite: standalone-4-1
+            label: "Standalone integration 4.1"
+            profile: standalone-integration-tests
+            cassandra: "4.1"
+            artifacts_dir: standalone-integration/target
+          - suite: standalone-5-0
+            label: "Standalone integration 5.0"
+            profile: standalone-integration-tests
+            cassandra: "5.0"
+            artifacts_dir: standalone-integration/target
+          - suite: python
+            label: "Python integration"
+            profile: python-integration-tests
+            cassandra: "5.0"
+            artifacts_dir: ecchronos-binary/target
+          - suite: topology
+            label: "Topology integration"
+            profile: topology-integration-tests
+            cassandra: "5.0"
+            artifacts_dir: ecchronos-binary/target
+          - suite: datacenter-aware
+            label: "DatacenterAware Multi-Agent integration tests"
+            profile: multi-agent-datacenter-aware-integration-tests
+            cassandra: "5.0"
+            artifacts_dir: ecchronos-binary/target
+          - suite: incremental
+            label: "Incremental Repair integration tests"
+            profile: incremental-repair-integration-tests
+            cassandra: "5.0"
+            artifacts_dir: ecchronos-binary/target
+          - suite: primary-range
+            label: "Primary Range Repair integration tests"
+            profile: primary-range-repair-integration-tests
+            cassandra: "5.0"
+            artifacts_dir: ecchronos-binary/target
+          - suite: all-replicated-ranges
+            label: "All Replicated Ranges Repair integration tests"
+            profile: all-replicated-ranges-repair-integration-tests
+            cassandra: "5.0"
+            artifacts_dir: ecchronos-binary/target
+          # Per-mode properties. The plain mode needs none.
+          - mode: jolokia
+            prefix: "Jolokia "
+            mode_flags: "-Dit.jolokia.enabled=true"
+          - mode: jolokia-pem
+            prefix: "Jolokia "
+            suffix: " - PEM"
+            mode_flags: "-Dit.jolokia.enabled=true -Dit.jmx.pem.enabled=true"
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -190,8 +354,6 @@ jobs:
           java-version: ${{ matrix.java }}
           distribution: 'temurin'
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
       - name: Set up Python 3
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -206,6 +368,8 @@ jobs:
           echo "HEAP_NEWSIZE=200M" >> $GITHUB_ENV
           echo "MAVEN_OPTS=$MAVEN_OPTS -Xmx1g" >> $GITHUB_ENV
 
+      # Testcontainers' DockerComposeContainer runs the standalone "docker-compose" binary, which the runner image
+      # does not provide (it only has the "docker compose" plugin). Without this step: "Local Docker Compose not found".
       - name: Set up Docker Compose
         uses: KengoTODA/actions-setup-docker-compose@b09fb2b902df45b91982bc46858188f2a714ee5f # v1.2.11
         with:
@@ -216,7 +380,7 @@ jobs:
       - run: mvn $MAVEN_GOALS -Djava.version=$JAVA_VERSION -Dnet.bytebuddy.experimental=true -B
         id: tests
         env:
-          MAVEN_GOALS: ${{ matrix.suite.goals }}
+          MAVEN_GOALS: verify -P ${{ matrix.profile }} -Dit.cassandra.version=${{ matrix.cassandra }} ${{ matrix.mode_flags }} -DskipUTs
           JAVA_VERSION: ${{ matrix.java }}
 
       - name: Diagnose OOM kills
@@ -234,6 +398,33 @@ jobs:
         if: ${{ failure() && steps.tests.conclusion == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ matrix.suite.name }} - Java ${{ matrix.java }}-ecchronos-logs
-          path: ./ecchronos-binary/target/test/ecchronos-binary-agent-*/logs/
+          name: ${{ matrix.prefix }}${{ matrix.label }}${{ matrix.suffix }} - Java ${{ matrix.java }}-ecchronos-logs
+          # Agent logs exist only for the ecchronos-binary suites. The test reports come from the
+          # suite's own module (artifacts_dir), so the standalone-integration suites are covered too.
+          path: |
+            ./ecchronos-binary/target/test/ecchronos-binary-agent-*/logs/
+            ./${{ matrix.artifacts_dir }}/failsafe-reports/
+            ./${{ matrix.artifacts_dir }}/surefire-reports/
           if-no-files-found: 'ignore'
+
+  all-tests:
+    # The single required status check for branch protection. It passes only if every job above succeeded,
+    # so matrix changes (suites, JDKs) never require editing the branch protection rules.
+    # if: always() makes it run, and report failure, even when a needed job failed or was cancelled;
+    # without it, this job would be skipped and a skipped required check counts as passing.
+    # Add any new job to "needs" so that it is covered too.
+    name: "All tests passed"
+    if: always()
+    needs: [python-unit-tests, warm-maven-cache, unit-tests, style-check, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check results of all needed jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$NEEDS" | jq -e 'any(.[]; .result != "success")' > /dev/null; then
+            echo "::error::At least one required job did not succeed"
+            exit 1
+          fi
