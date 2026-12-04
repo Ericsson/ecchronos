@@ -106,6 +106,20 @@ public interface ScheduleManager
     void setLocksPerResource(int locksPerResource);
 
     /**
+     * Get the current number of slots of the datacenter locks of the repair types PRIMARY_RANGE and
+     * ALL_REPLICATED_RANGES.
+     * @return slots per datacenter lock
+     */
+    int getSingleSessionLocksPerDataCenter();
+
+    /**
+     * Set the number of slots of the datacenter locks of the repair types PRIMARY_RANGE and ALL_REPLICATED_RANGES at
+     * runtime. The next lock that is taken uses it, locks that are held are not moved.
+     * @param locksPerDataCenter new value, must be at least 1
+     */
+    void setSingleSessionLocksPerDataCenter(int locksPerDataCenter);
+
+    /**
      * Get the current maximum concurrency (the cap on concurrent CPU-bound scheduler threads).
      * @return the maximum concurrency, or {@code 0} if unbounded (one thread per managed node)
      */

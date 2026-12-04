@@ -429,6 +429,7 @@ class ConfigRequest(RestRequest):
         "session_window_ms",
         "cooldown_ms",
         "locks_per_resource",
+        "single_session_locks_per_datacenter",
         "max_concurrency",
         "max_wait_time_minutes",
         "hung_repair_recovery_enabled",

@@ -713,4 +713,21 @@ lock_factory:
     ## the cluster can handle the additional parallel repair load.
     ##
     locks_per_resource: 3
+    ##
+    ## The maximum number of parallel repairs allowed per datacenter for the repair types primary_range and
+    ## all_replicated_ranges, which take their own datacenter locks, not the ones of locks_per_resource. As for
+    ## locks_per_resource, it is the number of lock "slots" per DC that all ecChronos instances compete for, and all
+    ## instances managing the same cluster MUST use the same value.
+    ##
+    ## It only allows repairs of different tables to run in a datacenter at the same time: a table lock, with one
+    ## slot, is also taken, so two repairs of one table never run together, not even with a higher value. A repair
+    ## takes the slot of every datacenter it involves, so a repair of all datacenters uses one slot in each of them.
+    ##
+    ## Default: 1, which is one single session repair per DC at a time. Each of them repairs a whole node in one
+    ## session, so increase it with care and monitor compaction throughput, read latencies and pending compactions.
+    ##
+    ## It can be changed at runtime with 'ecctool config --single-session-locks-per-datacenter', for this instance only
+    ## and until it is restarted, like locks_per_resource.
+    ##
+    #single_session_locks_per_datacenter: 1
 

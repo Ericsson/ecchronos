@@ -35,7 +35,7 @@ except ImportError:
     sys.path.append(LIB_DIR)
     from ecchronoslib import rest, table_printer
 from ecchronoslib.metrics_filter import filter_metrics_text
-from ecchronoslib import argparse_types
+from ecchronoslib import argparse_types, config_options
 from ecchronoslib.argparse_types import comma_separated_ints, parse_duration_ms
 from ecchronoslib.common_args import ARG_OUTPUT_JSON, ARG_TIMEOUT, ARG_URL, add_common_arg
 from ecchronoslib.logging_level import add_logging_level_subcommands, get_logging_level, set_logging_level
@@ -211,6 +211,11 @@ def add_config_subcommand(sub_parsers):
     parser_config.add_argument("--cooldown", type=str, help="cooldown duration (e.g. 5m, 30s, 300000)")
     parser_config.add_argument("--locks-per-resource", type=int, help="locks per resource")
     parser_config.add_argument(
+        "--single-session-locks-per-datacenter",
+        type=int,
+        help="locks per datacenter of primary_range and all_replicated_ranges repairs (>= 1)",
+    )
+    parser_config.add_argument(
         "--max-concurrency",
         type=int,
         help="max concurrent scheduler threads (0 = unbounded, one thread per managed node)",
@@ -249,18 +254,7 @@ def _on_off_to_bool(value):
 
 def config(arguments):
     request = rest.ConfigRequest(base_url=arguments.url, timeout=arguments.timeout)
-    has_updates = (
-        arguments.session_window is not None
-        or arguments.cooldown is not None
-        or arguments.locks_per_resource is not None
-        or arguments.max_concurrency is not None
-        or arguments.max_wait_time is not None
-        or arguments.hung_repair_recovery is not None
-        or arguments.hung_repair_threshold is not None
-        or arguments.hung_repair_bypass_coordinator is not None
-        or arguments.hung_repair_force is not None
-    )
-    if has_updates:
+    if config_options.has_updates(arguments):
         session_window_ms = parse_duration_ms(arguments.session_window) if arguments.session_window else None
         cooldown_ms = parse_duration_ms(arguments.cooldown) if arguments.cooldown else None
         hung_repair_stall_threshold_ms = (
@@ -270,6 +264,7 @@ def config(arguments):
             session_window_ms=session_window_ms,
             cooldown_ms=cooldown_ms,
             locks_per_resource=arguments.locks_per_resource,
+            single_session_locks_per_datacenter=arguments.single_session_locks_per_datacenter,
             max_concurrency=arguments.max_concurrency,
             max_wait_time_minutes=arguments.max_wait_time,
             hung_repair_recovery_enabled=_on_off_to_bool(arguments.hung_repair_recovery),

@@ -250,6 +250,13 @@ behave features `ecctool-run-repair.feature` and `ecc-rest-repair.feature` have 
 repair that is accepted, and the requests that are refused (datacenters for another repair type, both kinds at once, a
 negative number).
 
+The number of slots of the datacenter locks (`lock_factory.cas.single_session_locks_per_datacenter`) is covered by a
+second configuration of the same suite. It runs last: the agent is started again with two slots, and the test checks
+that the agent reports them, that a repair completes while slot 1 of each datacenter is held, and that it waits while
+both slots of a datacenter are held. Whether two repairs of different tables really run at the same time is not tested
+with real repairs, as it depends on when each node looks for work. `TestSingleSessionLockSlots` (unit test) shows it for
+the locks, with the real resource factory and lock factory on a lock table that keeps who holds what.
+
 ### Running acceptance/integration tests towards local ccm cluster
 
 Running acceptance and integration tests towards local ccm cluster will save a lot of time because the Cassandra instances

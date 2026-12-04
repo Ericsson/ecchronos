@@ -15,6 +15,7 @@
 package com.ericsson.bss.cassandra.ecchronos.core.impl.locks;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -29,10 +30,17 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.junit.After;
 import org.junit.Test;
 
 public class TestSingleSessionRepairResourceFactory
 {
+    @After
+    public void restoreTheDefaultSlots()
+    {
+        SingleSessionRepairResourceFactory.resetDataCenterSlots();
+    }
+
     private static DriverNode mockNode(final String dataCenter)
     {
         DriverNode node = mock(DriverNode.class);
@@ -154,5 +162,63 @@ public class TestSingleSessionRepairResourceFactory
                 "global/RepairResource-ks1.tbl1-1/1");
         assertThat(ks2Tbl1).contains("global/RepairResource-ks2.tbl1-1/1").doesNotContain(
                 "global/RepairResource-ks1.tbl1-1/1");
+    }
+
+    @Test
+    public void testDataCenterLocksHaveOneSlotByDefault()
+    {
+        SingleSessionRepairResourceFactory.configure(5);
+        SingleSessionRepairResourceFactory.resetDataCenterSlots();
+
+        assertThat(SingleSessionRepairResourceFactory.getDataCenterSlots()).isEqualTo(1);
+    }
+
+    @Test
+    public void testConfiguredSlotsAreForTheDataCenterLocksOnly()
+    {
+        SingleSessionRepairResourceFactory.configure(3);
+
+        Set<RepairResource> resources = new SingleSessionRepairResourceFactory(mockTable("ks", "tbl"))
+                .getRepairResources(group(mockNode("DC1"), mockNode("DC2")));
+
+        // The table lock stays at one slot, or two repairs of a table could run together.
+        assertThat(describe(resources)).containsExactlyInAnyOrder(
+                "global/RepairResource-ks.tbl-1/1",
+                "DC1/RepairResource-PrimaryRange-DC1-1/3",
+                "DC2/RepairResource-PrimaryRange-DC2-1/3");
+    }
+
+    @Test
+    public void testConfiguredSlotsAreUsedByTheNextResources()
+    {
+        SingleSessionRepairResourceFactory factory = new SingleSessionRepairResourceFactory(mockTable("ks", "tbl"));
+        ReplicaRepairGroup group = group(mockNode("DC1"));
+
+        SingleSessionRepairResourceFactory.configure(2);
+        assertThat(describe(factory.getRepairResources(group))).contains("DC1/RepairResource-PrimaryRange-DC1-1/2");
+        SingleSessionRepairResourceFactory.configure(1);
+        assertThat(describe(factory.getRepairResources(group))).contains("DC1/RepairResource-PrimaryRange-DC1-1/1");
+    }
+
+    @Test
+    public void testTheTableLockOfIncrementalRepairIsNotAffectedByTheSlots()
+    {
+        SingleSessionRepairResourceFactory.configure(4);
+
+        RepairResource incrementalTableLock = new IncrementalRepairResourceFactory(mockTable("ks", "tbl"))
+                .getRepairResources(group(mockNode("DC1"))).stream().filter(r -> r.getMaxSlots() == 1).findFirst()
+                .orElseThrow();
+
+        assertThat(incrementalTableLock.getMaxSlots()).isEqualTo(1);
+    }
+
+    @Test
+    public void testFewerThanOneSlotIsRefused()
+    {
+        assertThatThrownBy(() -> SingleSessionRepairResourceFactory.configure(0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> SingleSessionRepairResourceFactory.configure(-1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(SingleSessionRepairResourceFactory.getDataCenterSlots()).isEqualTo(1);
     }
 }

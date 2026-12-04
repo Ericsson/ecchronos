@@ -17,6 +17,7 @@ package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.scheduler;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.connection.DistributedNativeConnectionProvider;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.locks.CASLockFactory;
+import com.ericsson.bss.cassandra.ecchronos.core.impl.locks.SingleSessionRepairResourceFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.RepairLockFactoryImpl;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.RunPolicy;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.ScheduleManager;
@@ -49,6 +50,9 @@ import org.slf4j.LoggerFactory;
 /**
  * ScheduleManager handles the run scheduler and update scheduler.
  */
+// GodClass: the class is the one place that runs the jobs of a node and that owns the settings that can be changed at
+// runtime, each of which is a trivial accessor, so the complexity is the number of settings, not tangled logic.
+@SuppressWarnings("PMD.GodClass")
 public final class ScheduleManagerImpl implements ScheduleManager, Closeable
 {
     private static final Logger LOG = LoggerFactory.getLogger(ScheduleManagerImpl.class);
@@ -305,6 +309,19 @@ public final class ScheduleManagerImpl implements ScheduleManager, Closeable
     public void setLocksPerResource(final int locksPerResource)
     {
         RepairLockFactoryImpl.configure(locksPerResource);
+    }
+
+    @Override
+    public int getSingleSessionLocksPerDataCenter()
+    {
+        return SingleSessionRepairResourceFactory.getDataCenterSlots();
+    }
+
+    @Override
+    public void setSingleSessionLocksPerDataCenter(final int locksPerDataCenter)
+    {
+        SingleSessionRepairResourceFactory.configure(locksPerDataCenter);
+        LOG.info("Datacenter locks of single session repair updated to {} slots", locksPerDataCenter);
     }
 
     @Override

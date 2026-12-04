@@ -771,6 +771,7 @@ $ ecctool config
   "session_window_ms": 300000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 40,
   "hung_repair_recovery_enabled": false,
   "hung_repair_stall_threshold_ms": 1800000,
@@ -787,6 +788,7 @@ $ ecctool config --session-window 10m
   "session_window_ms": 600000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 40,
   "hung_repair_recovery_enabled": false,
   "hung_repair_stall_threshold_ms": 1800000,
@@ -803,6 +805,7 @@ $ ecctool config --max-wait-time 60
   "session_window_ms": 300000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 60,
   "hung_repair_recovery_enabled": false,
   "hung_repair_stall_threshold_ms": 1800000,
@@ -819,6 +822,7 @@ $ ecctool config --hung-repair-recovery on --hung-repair-threshold 45m
   "session_window_ms": 300000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 40,
   "hung_repair_recovery_enabled": true,
   "hung_repair_stall_threshold_ms": 2700000,
@@ -835,6 +839,7 @@ $ ecctool config --hung-repair-recovery off
   "session_window_ms": 300000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 40,
   "hung_repair_recovery_enabled": false,
   "hung_repair_stall_threshold_ms": 2700000,
@@ -851,6 +856,7 @@ $ ecctool config --hung-repair-recovery on --hung-repair-bypass-coordinator on
   "session_window_ms": 300000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 40,
   "hung_repair_recovery_enabled": true,
   "hung_repair_stall_threshold_ms": 1800000,
@@ -867,11 +873,34 @@ $ ecctool config --hung-repair-recovery on --hung-repair-force on
   "session_window_ms": 300000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 40,
   "hung_repair_recovery_enabled": true,
   "hung_repair_stall_threshold_ms": 1800000,
   "hung_repair_bypass_coordinator_check": false,
   "hung_repair_force": true
+}
+```
+
+### Update the datacenter locks of primary range and all replicated ranges repair
+
+`--single-session-locks-per-datacenter` is how many repairs of the types `primary_range` and `all_replicated_ranges` can
+run in a datacenter at the same time. They take datacenter locks of their own, which `--locks-per-resource` does not
+change, and the table lock of such a repair always has one slot, so it is repairs of different tables that run together.
+It must be at least 1, and all ecChronos instances managing the cluster should have the same value.
+
+```console
+$ ecctool config --single-session-locks-per-datacenter 2
+{
+  "session_window_ms": 300000,
+  "cooldown_ms": 0,
+  "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 2,
+  "max_wait_time_minutes": 40,
+  "hung_repair_recovery_enabled": false,
+  "hung_repair_stall_threshold_ms": 1800000,
+  "hung_repair_bypass_coordinator_check": false,
+  "hung_repair_force": false
 }
 ```
 
@@ -883,6 +912,7 @@ $ ecctool config --session-window 5m --cooldown 30s --locks-per-resource 5 --max
   "session_window_ms": 300000,
   "cooldown_ms": 30000,
   "locks_per_resource": 5,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 60,
   "hung_repair_recovery_enabled": false,
   "hung_repair_stall_threshold_ms": 1800000,

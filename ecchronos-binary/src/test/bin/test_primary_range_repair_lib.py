@@ -562,6 +562,21 @@ def test_participants_of_is_every_address_that_took_part():
     assert lib.participants_of([]) == set()
 
 
+def test_data_center_lock_resources_are_one_per_datacenter_and_slot():
+    assert lib.data_center_lock_resources(["dc1", "dc2"], [1, 2]) == [
+        "RepairResource-PrimaryRange-dc1-1",
+        "RepairResource-PrimaryRange-dc1-2",
+        "RepairResource-PrimaryRange-dc2-1",
+        "RepairResource-PrimaryRange-dc2-2",
+    ]
+
+
+def test_data_center_lock_resources_agree_with_the_first_slot_of_the_lock_resources():
+    first_slots = lib.primary_range_lock_resources("ks", "tbl", ["dc1", "dc2"])[1:]
+
+    assert lib.data_center_lock_resources(["dc1", "dc2"], [1]) == first_slots
+
+
 @pytest.mark.parametrize(
     "value, expected",
     [

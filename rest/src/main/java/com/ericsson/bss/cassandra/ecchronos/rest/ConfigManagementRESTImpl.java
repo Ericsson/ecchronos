@@ -35,7 +35,7 @@ import static com.ericsson.bss.cassandra.ecchronos.rest.RestUtils.REPAIR_MANAGEM
 
 /**
  * REST controller for managing ecChronos scheduling configuration such as session window,
- * cooldown, and locks per resource.
+ * cooldown, locks per resource and locks per datacenter of single session repair.
  */
 @RestController
 public final class ConfigManagementRESTImpl
@@ -43,6 +43,7 @@ public final class ConfigManagementRESTImpl
     private static final String KEY_SESSION_WINDOW = "session_window_ms";
     private static final String KEY_COOLDOWN = "cooldown_ms";
     private static final String KEY_LOCKS_PER_RESOURCE = "locks_per_resource";
+    private static final String KEY_SINGLE_SESSION_LOCKS = "single_session_locks_per_datacenter";
     private static final String KEY_MAX_CONCURRENCY = "max_concurrency";
     private static final String KEY_MAX_WAIT_TIME = "max_wait_time_minutes";
     private static final String KEY_HUNG_REPAIR_ENABLED = "hung_repair_recovery_enabled";
@@ -113,6 +114,8 @@ public final class ConfigManagementRESTImpl
         validateMin(body, KEY_SESSION_WINDOW, 1, "session_window must be > 0");
         validateMin(body, KEY_COOLDOWN, 0, "cooldown must be >= 0");
         validateMin(body, KEY_LOCKS_PER_RESOURCE, MIN_LOCKS_PER_RESOURCE, "locks_per_resource must be >= 1");
+        validateMin(body, KEY_SINGLE_SESSION_LOCKS, MIN_LOCKS_PER_RESOURCE,
+                "single_session_locks_per_datacenter must be >= 1");
         validateMin(body, KEY_MAX_CONCURRENCY, 0, "max_concurrency must be >= 0");
         validateMin(body, KEY_MAX_WAIT_TIME, MIN_MAX_WAIT_TIME, "max_wait_time_minutes must be > 0");
         validateMin(body, KEY_HUNG_REPAIR_THRESHOLD, MIN_HUNG_REPAIR_THRESHOLD,
@@ -143,6 +146,7 @@ public final class ConfigManagementRESTImpl
         applyLong(body, KEY_SESSION_WINDOW, myScheduleManager::setSessionWindowInMs);
         applyLong(body, KEY_COOLDOWN, myScheduleManager::setCooldownInMs);
         applyInt(body, KEY_LOCKS_PER_RESOURCE, myScheduleManager::setLocksPerResource);
+        applyInt(body, KEY_SINGLE_SESSION_LOCKS, myScheduleManager::setSingleSessionLocksPerDataCenter);
         applyInt(body, KEY_MAX_CONCURRENCY, myScheduleManager::setMaxConcurrency);
         applyInt(body, KEY_MAX_WAIT_TIME, myJmxProxyFactory::setMaxWaitTimeInMinutes);
         applyBoolean(body, KEY_HUNG_REPAIR_ENABLED, myHungRepairSessionRecovery::setEnabled);
@@ -181,6 +185,7 @@ public final class ConfigManagementRESTImpl
         config.put(KEY_SESSION_WINDOW, myScheduleManager.getSessionWindowInMs());
         config.put(KEY_COOLDOWN, myScheduleManager.getCooldownInMs());
         config.put(KEY_LOCKS_PER_RESOURCE, myScheduleManager.getLocksPerResource());
+        config.put(KEY_SINGLE_SESSION_LOCKS, myScheduleManager.getSingleSessionLocksPerDataCenter());
         config.put(KEY_MAX_CONCURRENCY, myScheduleManager.getMaxConcurrency());
         config.put(KEY_MAX_WAIT_TIME, myJmxProxyFactory.getMaxWaitTimeInMinutes());
         config.put(KEY_HUNG_REPAIR_ENABLED, myHungRepairSessionRecovery.isEnabled());

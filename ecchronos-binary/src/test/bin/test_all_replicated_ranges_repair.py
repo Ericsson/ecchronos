@@ -50,6 +50,7 @@ The tests depend on each other and share one agent, see the dependency names. Th
 the checks live in primary_range_repair_lib.py, which is unit tested without a cluster.
 """
 
+import json
 import logging
 import time
 import uuid
@@ -126,12 +127,14 @@ _STATE = {
 # ==================================================================================
 
 
-def _config():
+def _config(single_session_locks_per_datacenter=None):
     """Only the test table is all_replicated_ranges, the other tables stay as they are. system_auth and ecchronos are
-    disabled, so the test table is the only schedule that matters."""
+    disabled, so the test table is the only schedule that matters. The datacenter locks have the agent's default of one
+    slot, unless single_session_locks_per_datacenter says otherwise."""
     return EcchronosConfig(
         instance_name=CONTAINER_NAME,
         schedule_keyspaces=irl.repair_schedule_keyspaces(KEYSPACE, TABLE, REPAIR_TYPE, REPAIR_INTERVAL_MINUTES),
+        single_session_locks_per_datacenter=single_session_locks_per_datacenter,
     )
 
 
@@ -183,12 +186,12 @@ def _stop_all_agents(test_environment):
         time.sleep(5)
 
 
-def _start_agent(install_cassandra_cluster, test_environment):
+def _start_agent(install_cassandra_cluster, test_environment, single_session_locks_per_datacenter=None):
     _stop_all_agents(test_environment)
     test_environment.start_ecchronos(
         suffix=AGENT_SUFFIX,
         cassandra_network=install_cassandra_cluster.network,
-        ecchronos_config=_config(),
+        ecchronos_config=_config(single_session_locks_per_datacenter),
         bind_port=AGENT_BIND_PORT,
         fixed_ipv4_address=AGENT_IP,
     )
@@ -804,3 +807,62 @@ def test_datacenters_need_the_all_replicated_ranges_repair_type():
         )
     }
     assert jobs_after == jobs_before, f"Jobs were started: {jobs_after - jobs_before}"
+
+
+# ==================================================================================
+# Two slots for the datacenter locks
+# ==================================================================================
+# The agent is started again with single_session_locks_per_datacenter: 2, which is the second configuration of this
+# suite. Every test above ran with the default of one slot, where holding slot 1 of a lock blocks a repair.
+# Whether two repairs of different tables run at the same time is not tested with real repairs: it depends on when each
+# node looks for work, so a cluster would show it only by chance. TestSingleSessionLockSlots shows it for the locks.
+
+TWO_SLOTS = 2
+SLOTS = list(range(1, TWO_SLOTS + 1))
+
+
+@pytest.mark.dependency(name="arr_two_slots", depends=["arr_all_nodes"])
+def test_agent_started_with_two_slots_has_them(install_cassandra_cluster, test_environment):
+    """The option of ecc.yml reaches the agent, which says so when it is asked for its configuration."""
+    _start_agent(install_cassandra_cluster, test_environment, single_session_locks_per_datacenter=TWO_SLOTS)
+    _wait_for_schedules()
+
+    out, exit_code = run_ecctool(["config"], container_name=CONTAINER_NAME)
+
+    assert exit_code == 0, f"ecctool config failed: {out!r}"
+    config = json.loads(out.decode("utf-8"))
+    assert config["single_session_locks_per_datacenter"] == TWO_SLOTS, config
+
+
+@pytest.mark.dependency(name="arr_two_slots_one_held", depends=["arr_two_slots"])
+def test_repair_completes_with_the_first_slot_of_every_datacenter_held(install_cassandra_cluster):
+    """With one slot, holding it blocks the repair, as test_on_demand_repair_needs_the_lock_of_the_datacenter_of_the_
+    coordinator shows. With two, the repair takes the second slot of each datacenter and completes."""
+    cluster = install_cassandra_cluster
+    resources = lib.data_center_lock_resources(DATACENTERS, [1])
+    holder = str(uuid.uuid4())
+    _hold_locks(cluster, resources, holder, ttl_seconds=ON_DEMAND_TIMEOUT_SECONDS + LOCK_TTL_MARGIN_SECONDS)
+    try:
+        job_ids = _start_on_demand_repair(_STATE["coordinator"]["host_id"])
+        elapsed = _wait_for_completion(job_ids)
+    finally:
+        _release_locks(cluster, resources, holder)
+    logger.info("The repair completed in %.0fs with slot 1 of %s held", elapsed, DATACENTERS)
+
+
+@pytest.mark.dependency(name="arr_two_slots_all_held", depends=["arr_two_slots"])
+def test_repair_needs_a_free_slot_in_every_datacenter_it_involves(install_cassandra_cluster):
+    """Both slots of datacenter2 are held and datacenter1 is free: the repair involves both datacenters, so it waits,
+    and completes when a slot is released. There are two slots and no more."""
+    cluster = install_cassandra_cluster
+    resources = lib.data_center_lock_resources([DC2], SLOTS)
+    window = _block_window_seconds()
+    holder = str(uuid.uuid4())
+    _hold_locks(cluster, resources, holder, ttl_seconds=window + LOCK_TTL_MARGIN_SECONDS)
+    try:
+        job_ids = _start_on_demand_repair(_STATE["coordinator"]["host_id"])
+        _assert_none_complete_for(job_ids, window, f"every slot of {DC2} is held")
+    finally:
+        _release_locks(cluster, resources, holder)
+    elapsed = _wait_for_completion(job_ids)
+    logger.info("The repair completed %.0fs after the slots of %s were released", elapsed, DC2)

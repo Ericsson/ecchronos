@@ -122,13 +122,20 @@ def lock_delete_script(resources, holder):
 
 def primary_range_lock_resources(keyspace, table, datacenters):
     """The locks a primary range repair of keyspace.table takes: the table lock, shared with incremental repair, and
-    one lock per datacenter. Names as returned by RepairResource.getResourceName for slot 1, the only slot.
+    one lock per datacenter. Names as returned by RepairResource.getResourceName for slot 1. The tests run with the
+    default of one slot for these locks (single_session_locks_per_datacenter), so holding slot 1 holds the lock.
 
     A repair of type ALL_REPLICATED_RANGES takes exactly the same locks, through the same resource factory.
     """
     resources = [f"RepairResource-{keyspace}.{table}-1"]
     resources.extend(f"RepairResource-PrimaryRange-{datacenter}-1" for datacenter in datacenters)
     return resources
+
+
+def data_center_lock_resources(datacenters, slots):
+    """The datacenter locks of a primary range or all replicated ranges repair, in each of the slots given, for example
+    [1, 2] for the first two. The table lock is not among them, it has one slot."""
+    return [f"RepairResource-PrimaryRange-{datacenter}-{slot}" for datacenter in datacenters for slot in slots]
 
 
 def vnode_lock_resources(node_ids, datacenters):
