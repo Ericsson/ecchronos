@@ -11,7 +11,8 @@ name: Quick checks
 
 on:
   push:
-    branches-ignore: [master]
+    # java25-1 is a JDK 25 test branch: its full actions.yml matrix is the only CI wanted there.
+    branches-ignore: [master, java25-1]
     paths-ignore:
       - '**.md'
 

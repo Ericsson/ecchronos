@@ -113,16 +113,21 @@ jobs:
     # "tests" classifier) must be resolvable.
     # Keep the steps in sync with the unit-tests job in quick-checks.yml.
     needs: warm-maven-cache
-    # Runs on JDK ${{ matrix.java }} and compiles to the matching bytecode target (-Djava.version).
-    # JDK 17 -> target 17 and JDK 21 -> target 21.
-    # The name matches the former matrix job name, so existing required status checks keep working.
-    name: "Unit tests - Java ${{ matrix.java }}"
+    # Runs on JDK ${{ matrix.java_runtime }} (setup-java) and compiles to bytecode target ${{ matrix.compile_target }}
+    # (-Djava.version). Combinations: JDK 17 / target 17, JDK 25 / target 17 and JDK 25 / target 25.
+    name: "Unit tests - JDK ${{ matrix.java_runtime }} / target Java ${{ matrix.compile_target }}"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        java: [17, 21]
+        # JDK runtime x bytecode target, as on the java25 branch. JDK 17 cannot emit Java 25 bytecode.
+        java_runtime: [17, 25]
+        compile_target: [17, 25]
+        exclude:
+          # JDK 17 cannot compile to a newer bytecode target than itself.
+          - java_runtime: 17
+            compile_target: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -135,10 +140,10 @@ jobs:
           restore-keys: |
             build-${{ runner.os }}-maven-
 
-      - name: Set up JDK ${{ matrix.java }}
+      - name: Set up JDK ${{ matrix.java_runtime }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          java-version: ${{ matrix.java }}
+          java-version: ${{ matrix.java_runtime }}
           distribution: 'temurin'
 
       - name: install dependencies
@@ -158,11 +163,12 @@ jobs:
         with:
           version: '2.31.0'
 
-      # net.bytebuddy.experimental=true lets Mockito/ByteBuddy run on JDK 21.
-      - run: mvn test jacoco:report -Djava.version=$JAVA_VERSION -Dnet.bytebuddy.experimental=true -B
+      # -Djava.version sets the bytecode target. net.bytebuddy.experimental=true lets Mockito/ByteBuddy run on
+      # newer JDK runtimes (e.g. 25).
+      - run: mvn test jacoco:report -Djava.version=$COMPILE_TARGET -Dnet.bytebuddy.experimental=true -B
         id: tests
         env:
-          JAVA_VERSION: ${{ matrix.java }}
+          COMPILE_TARGET: ${{ matrix.compile_target }}
 
       - name: Diagnose OOM kills
         if: ${{ failure() && steps.tests.conclusion == 'failure' }}
@@ -179,19 +185,28 @@ jobs:
         if: ${{ failure() && steps.tests.conclusion == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Unit tests - Java ${{ matrix.java }}-surefire-reports
+          name: Unit tests - JDK ${{ matrix.java_runtime }} target Java ${{ matrix.compile_target }}-surefire-reports
           path: ./**/target/surefire-reports/
           if-no-files-found: 'ignore'
 
   style-check:
-    # Style, license, PMD, CPD and javadoc results do not depend on the runtime JDK, so this runs on JDK 17 only.
-    # The name matches the former "Style check - Java 17" matrix job, so existing required status checks keep
-    # working. The former "Style check - Java 21" check no longer exists; remove it from required checks.
+    # Runs on the same JDK runtime / bytecode target combinations as the unit tests, as on the java25 branch, so
+    # javadoc and PMD are also checked on JDK 25 and at language level 25.
     # Keep the steps in sync with the style-check job in quick-checks.yml.
     needs: warm-maven-cache
-    name: "Style check - Java 17"
+    name: "Style check - JDK ${{ matrix.java_runtime }} / target Java ${{ matrix.compile_target }}"
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # JDK runtime x bytecode target, as on the java25 branch. JDK 17 cannot emit Java 25 bytecode.
+        java_runtime: [17, 25]
+        compile_target: [17, 25]
+        exclude:
+          # JDK 17 cannot compile to a newer bytecode target than itself.
+          - java_runtime: 17
+            compile_target: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -204,10 +219,10 @@ jobs:
           restore-keys: |
             build-${{ runner.os }}-maven-
 
-      - name: Set up JDK 17
+      - name: Set up JDK ${{ matrix.java_runtime }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          java-version: 17
+          java-version: ${{ matrix.java_runtime }}
           distribution: 'temurin'
 
       - name: install dependencies
@@ -216,30 +231,34 @@ jobs:
       - name: Set memory limits
         run: echo "MAVEN_OPTS=$MAVEN_OPTS -Xmx1g" >> $GITHUB_ENV
 
-      - run: mvn test-compile com.mycila:license-maven-plugin:check pmd:pmd pmd:cpd pmd:check pmd:cpd-check javadoc:jar -Djava.version=17 -Dnet.bytebuddy.experimental=true -B
+      - run: mvn test-compile com.mycila:license-maven-plugin:check pmd:pmd pmd:cpd pmd:check pmd:cpd-check javadoc:jar -Djava.version=$COMPILE_TARGET -Dnet.bytebuddy.experimental=true -B
+        env:
+          COMPILE_TARGET: ${{ matrix.compile_target }}
 
   tests:
     needs: warm-maven-cache
-    # Integration suites. Each job runs on JDK ${{ matrix.java }} and compiles to the matching
-    # bytecode target (-Djava.version=${{ matrix.java }}).
-    # Unit tests and the style check run in the separate unit-tests and style-check jobs above.
+    # Integration suites. Unit tests and the style check run in the separate unit-tests and style-check jobs above.
     #
-    # The Cassandra containers do not depend on the runtime JDK, so most integration suites run on JDK 17 only.
-    # A subset also runs on JDK 21; see the java 21 entries under exclude below.
-    # To change that, edit the exclude list. The job names already contain the JDK version.
+    # As on the java25 branch, every suite runs on every JDK runtime / bytecode target combination:
+    #   java_runtime   -> the JDK that executes the build and tests (setup-java)
+    #   compile_target -> the bytecode level produced (-Djava.version)
+    # Combinations: JDK 17 / target 17, JDK 25 / target 17 and JDK 25 / target 25.
     #
-    # The matrix is suite x mode:
+    # The matrix is java_runtime x compile_target x suite x mode:
     #   suite: which integration suite to run (Maven profile, Cassandra version, module that holds the reports)
     #   mode:  plain, Jolokia, or Jolokia with PEM certificates
-    # The job name is "<prefix><label><suffix> - Java <n>", e.g. "Jolokia Python integration - PEM - Java 17".
-    # It is identical to the names used before the matrix was restructured, so required status checks still match.
-    name: "${{ matrix.prefix }}${{ matrix.label }}${{ matrix.suffix }} - Java ${{ matrix.java }}"
+    # The job name is "<prefix><label><suffix> - JDK <r> / target Java <t>",
+    # e.g. "Jolokia Python integration - PEM - JDK 25 / target Java 17".
+    # Only the "All tests passed" job is a required status check, so job names can change freely.
+    name: "${{ matrix.prefix }}${{ matrix.label }}${{ matrix.suffix }} - JDK ${{ matrix.java_runtime }} / target Java ${{ matrix.compile_target }}"
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        java: [17, 21]
+        # JDK runtime x bytecode target, as on the java25 branch. JDK 17 cannot emit Java 25 bytecode.
+        java_runtime: [17, 25]
+        compile_target: [17, 25]
         suite:
           - standalone-4-1
           - standalone-5-0
@@ -254,6 +273,9 @@ jobs:
           - jolokia
           - jolokia-pem
         exclude:
+          # JDK 17 cannot compile to a newer bytecode target than itself.
+          - java_runtime: 17
+            compile_target: 25
           # Cassandra 4.1 is only tested without Jolokia.
           - suite: standalone-4-1
             mode: jolokia
@@ -261,30 +283,6 @@ jobs:
             mode: jolokia-pem
           # There is no PEM variant of the standalone suite.
           - suite: standalone-5-0
-            mode: jolokia-pem
-          # JDK 21 only runs a subset: standalone-5-0 (plain), topology (plain) and python (jolokia, jolokia-pem).
-          # Everything else runs on JDK 17 only.
-          - java: 21
-            suite: standalone-4-1
-          - java: 21
-            suite: standalone-5-0
-            mode: jolokia
-          - java: 21
-            suite: datacenter-aware
-          - java: 21
-            suite: incremental
-          - java: 21
-            suite: primary-range
-          - java: 21
-            suite: all-replicated-ranges
-          - java: 21
-            suite: python
-            mode: plain
-          - java: 21
-            suite: topology
-            mode: jolokia
-          - java: 21
-            suite: topology
             mode: jolokia-pem
         include:
           # Per-suite properties.
@@ -348,10 +346,10 @@ jobs:
           restore-keys: |
             build-${{ runner.os }}-maven-
 
-      - name: Set up JDK ${{ matrix.java }}
+      - name: Set up JDK ${{ matrix.java_runtime }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          java-version: ${{ matrix.java }}
+          java-version: ${{ matrix.java_runtime }}
           distribution: 'temurin'
 
       - name: Set up Python 3
@@ -375,13 +373,13 @@ jobs:
         with:
           version: '2.31.0'
 
-      # Runs on JDK ${{ matrix.java }}; -Djava.version sets the matching bytecode
-      # target. net.bytebuddy.experimental=true lets Mockito/ByteBuddy run on JDK 21.
-      - run: mvn $MAVEN_GOALS -Djava.version=$JAVA_VERSION -Dnet.bytebuddy.experimental=true -B
+      # Runs on JDK ${{ matrix.java_runtime }}; -Djava.version sets the bytecode target.
+      # net.bytebuddy.experimental=true lets Mockito/ByteBuddy run on newer JDK runtimes (e.g. 25).
+      - run: mvn $MAVEN_GOALS -Djava.version=$COMPILE_TARGET -Dnet.bytebuddy.experimental=true -B
         id: tests
         env:
           MAVEN_GOALS: verify -P ${{ matrix.profile }} -Dit.cassandra.version=${{ matrix.cassandra }} ${{ matrix.mode_flags }} -DskipUTs
-          JAVA_VERSION: ${{ matrix.java }}
+          COMPILE_TARGET: ${{ matrix.compile_target }}
 
       - name: Diagnose OOM kills
         if: ${{ failure() && steps.tests.conclusion == 'failure' }}
@@ -398,7 +396,7 @@ jobs:
         if: ${{ failure() && steps.tests.conclusion == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ matrix.prefix }}${{ matrix.label }}${{ matrix.suffix }} - Java ${{ matrix.java }}-ecchronos-logs
+          name: ${{ matrix.prefix }}${{ matrix.label }}${{ matrix.suffix }} - JDK ${{ matrix.java_runtime }} target Java ${{ matrix.compile_target }}-ecchronos-logs
           # Agent logs exist only for the ecchronos-binary suites. The test reports come from the
           # suite's own module (artifacts_dir), so the standalone-integration suites are covered too.
           path: |
