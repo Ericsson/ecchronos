@@ -1,12 +1,16 @@
 name: Test report
 
+# The python-unit-tests, unit-tests and style-check jobs are also run, in smaller form, by quick-checks.yml on pushes to
+# non-master branches. Keep their steps in sync with the corresponding jobs in quick-checks.yml.
+
 on:
   workflow_dispatch:
   pull_request:
     paths-ignore:
       - '**.md'
   # Only master runs on push. PR branches are tested by the pull_request event alone, so each PR commit gets one
-  # run instead of a push run and a pull_request run. Branches without a PR can be tested with workflow_dispatch.
+  # full run instead of a push run and a pull_request run. Pushes to other branches run the smaller
+  # quick-checks.yml workflow; the full suite can be started on any branch with workflow_dispatch.
   push:
     branches: [master]
     paths-ignore:
@@ -31,6 +35,7 @@ jobs:
     # workflow run in their own job instead of in every entry of the matrix below.
     # --noconftest is required: conftest.py imports global_variables.py, which needs the cluster test environment.
     # Keep the command in sync with the python-unit suite in scripts/run-ci.sh and with docs/TESTS.md.
+    # Keep the steps in sync with the python-unit-tests job in quick-checks.yml.
     name: "Python unit tests"
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -106,6 +111,7 @@ jobs:
     # needed: cassandra-test-image's TestCassandraCluster starts the 4-node compose cluster during "mvn test".
     # The install step is kept because the test-scoped cassandra-test-image-agent artifacts (including the
     # "tests" classifier) must be resolvable.
+    # Keep the steps in sync with the unit-tests job in quick-checks.yml.
     needs: warm-maven-cache
     # Runs on JDK ${{ matrix.java }} and compiles to the matching bytecode target (-Djava.version).
     # JDK 17 -> target 17 and JDK 21 -> target 21.
@@ -181,6 +187,7 @@ jobs:
     # Style, license, PMD, CPD and javadoc results do not depend on the runtime JDK, so this runs on JDK 17 only.
     # The name matches the former "Style check - Java 17" matrix job, so existing required status checks keep
     # working. The former "Style check - Java 21" check no longer exists; remove it from required checks.
+    # Keep the steps in sync with the style-check job in quick-checks.yml.
     needs: warm-maven-cache
     name: "Style check - Java 17"
     runs-on: ubuntu-latest
