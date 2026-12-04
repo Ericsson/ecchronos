@@ -20,6 +20,7 @@ Show or update ecChronos configuration.
 usage: ecctool config [-h] [--session-window SESSION_WINDOW]
                       [--cooldown COOLDOWN]
                       [--locks-per-resource LOCKS_PER_RESOURCE]
+                      [--single-session-locks-per-datacenter SINGLE_SESSION_LOCKS_PER_DATACENTER]
                       [--max-concurrency MAX_CONCURRENCY]
                       [--max-wait-time MAX_WAIT_TIME]
                       [--hung-repair-recovery {on,off}]
@@ -43,6 +44,10 @@ cooldown duration (e.g. 5m, 30s, 300000)
 
 ### --locks-per-resource &lt;locks_per_resource&gt;
 locks per resource
+
+
+### --single-session-locks-per-datacenter &lt;single_session_locks_per_datacenter&gt;
+locks per datacenter of primary_range and all_replicated_ranges repairs (&gt;= 1)
 
 
 ### --max-concurrency &lt;max_concurrency&gt;

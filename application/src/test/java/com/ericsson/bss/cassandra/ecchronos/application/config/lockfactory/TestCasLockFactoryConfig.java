@@ -24,6 +24,7 @@ import java.io.File;
 import java.io.IOException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class TestCasLockFactoryConfig
 {
@@ -34,6 +35,7 @@ public class TestCasLockFactoryConfig
         assertThat(casLockFactoryConfig.getKeyspaceName()).isEqualTo("ecc");
         assertThat(casLockFactoryConfig.getFailureCacheExpiryTimeInSeconds()).isEqualTo(100L);
         assertThat(casLockFactoryConfig.getLocksPerResource()).isEqualTo(3);
+        assertThat(casLockFactoryConfig.getSingleSessionLocksPerDataCenter()).isEqualTo(2);
     }
 
     @Test
@@ -43,6 +45,20 @@ public class TestCasLockFactoryConfig
         assertThat(casLockFactoryConfig.getKeyspaceName()).isEqualTo("ecchronos");
         assertThat(casLockFactoryConfig.getFailureCacheExpiryTimeInSeconds()).isEqualTo(30L);
         assertThat(casLockFactoryConfig.getLocksPerResource()).isEqualTo(3);
+        assertThat(casLockFactoryConfig.getSingleSessionLocksPerDataCenter()).isEqualTo(1);
+    }
+
+    @Test
+    public void testSingleSessionLocksPerDataCenterMustBeAtLeastOne()
+    {
+        CasLockFactoryConfig casLockFactoryConfig = new CasLockFactoryConfig();
+
+        casLockFactoryConfig.setSingleSessionLocksPerDataCenter(1);
+        assertThat(casLockFactoryConfig.getSingleSessionLocksPerDataCenter()).isEqualTo(1);
+        assertThatThrownBy(() -> casLockFactoryConfig.setSingleSessionLocksPerDataCenter(0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("single_session_locks_per_datacenter must be at least 1");
+        assertThat(casLockFactoryConfig.getSingleSessionLocksPerDataCenter()).isEqualTo(1);
     }
 
     private CasLockFactoryConfig getCasLockFactoryConfig(final String fileName) throws IOException

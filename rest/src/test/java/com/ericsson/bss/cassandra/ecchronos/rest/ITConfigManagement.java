@@ -49,6 +49,7 @@ public class ITConfigManagement
     private ScheduleManagerImpl myScheduleManager;
     private DistributedJmxProxyFactory myJmxProxyFactory;
     private int originalLocksPerResource;
+    private int originalSingleSessionLocks;
 
     @Before
     public void setup()
@@ -77,6 +78,7 @@ public class ITConfigManagement
         myController = new ConfigManagementRESTImpl(
                 myScheduleManager, myJmxProxyFactory, hungRepairSessionRecovery);
         originalLocksPerResource = RepairLockFactoryImpl.getLocksPerResource();
+        originalSingleSessionLocks = myScheduleManager.getSingleSessionLocksPerDataCenter();
     }
 
     @After
@@ -84,6 +86,7 @@ public class ITConfigManagement
     {
         myScheduleManager.close();
         RepairLockFactoryImpl.configure(originalLocksPerResource);
+        myScheduleManager.setSingleSessionLocksPerDataCenter(originalSingleSessionLocks);
     }
 
     @Test
@@ -96,6 +99,8 @@ public class ITConfigManagement
         assertThat(((Number) body.get("session_window_ms")).longValue()).isEqualTo(300000L);
         assertThat(((Number) body.get("cooldown_ms")).longValue()).isEqualTo(0L);
         assertThat(((Number) body.get("locks_per_resource")).intValue()).isEqualTo(originalLocksPerResource);
+        assertThat(((Number) body.get("single_session_locks_per_datacenter")).intValue())
+                .isEqualTo(originalSingleSessionLocks);
         assertThat(((Number) body.get("max_wait_time_minutes")).intValue()).isEqualTo(40);
     }
 
@@ -144,6 +149,19 @@ public class ITConfigManagement
         myController.patchConfig(patch);
 
         assertThat(RepairLockFactoryImpl.getLocksPerResource()).isEqualTo(5);
+    }
+
+    @Test
+    public void testPatchSingleSessionLocksPerDataCenterRoundTrip()
+    {
+        Map<String, Object> patch = new HashMap<>();
+        patch.put("single_session_locks_per_datacenter", 3);
+
+        ResponseEntity<Map<String, Object>> response = myController.patchConfig(patch);
+
+        assertThat(((Number) response.getBody().get("single_session_locks_per_datacenter")).intValue()).isEqualTo(3);
+        assertThat(myScheduleManager.getSingleSessionLocksPerDataCenter()).isEqualTo(3);
+        assertThat(RepairLockFactoryImpl.getLocksPerResource()).isEqualTo(originalLocksPerResource);
     }
 
     @Test
