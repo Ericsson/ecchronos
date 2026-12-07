@@ -137,6 +137,32 @@ public class TestScheduleManagerRuntimeConfig
     }
 
     @Test
+    public void testSetSingleSessionLocksPerDataCenterUpdatesValue()
+    {
+        int original = myScheduler.getSingleSessionLocksPerDataCenter();
+        try
+        {
+            myScheduler.setSingleSessionLocksPerDataCenter(4);
+            assertThat(myScheduler.getSingleSessionLocksPerDataCenter()).isEqualTo(4);
+            assertThat(myScheduler.getLocksPerResource()).isNotEqualTo(4);
+        }
+        finally
+        {
+            myScheduler.setSingleSessionLocksPerDataCenter(original);
+        }
+    }
+
+    @Test
+    public void testSetSingleSessionLocksPerDataCenterToZeroThrows()
+    {
+        int original = myScheduler.getSingleSessionLocksPerDataCenter();
+
+        assertThatThrownBy(() -> myScheduler.setSingleSessionLocksPerDataCenter(0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(myScheduler.getSingleSessionLocksPerDataCenter()).isEqualTo(original);
+    }
+
+    @Test
     public void testSetLocksPerResourceToZeroThrows()
     {
         assertThatThrownBy(() -> myScheduler.setLocksPerResource(0))

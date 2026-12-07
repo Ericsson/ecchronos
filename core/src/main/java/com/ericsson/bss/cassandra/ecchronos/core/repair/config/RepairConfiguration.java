@@ -16,7 +16,12 @@ package com.ericsson.bss.cassandra.ecchronos.core.repair.config;
 
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairParallelism;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Objects;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -65,8 +70,16 @@ public final class RepairConfiguration
     private final long myInitialDelayInMs;
     private final int myHistoryLookbackIntervals;
 
+    private final Set<String> myDataCenters;
+    private final OptionalInt myRandomDataCenters;
+
     private RepairConfiguration(final Builder builder)
     {
+        if (!builder.myDataCenters.isEmpty() && builder.myRandomDataCenters.isPresent())
+        {
+            throw new IllegalArgumentException(
+                    "Datacenters and a number of random datacenters cannot both be configured");
+        }
         myRepairParallelism = builder.myRepairParallelism;
         myRepairIntervalInMs = builder.myRepairIntervalInMs;
         myRepairWarningTimeInMs = builder.myRepairWarningTimeInMs;
@@ -79,6 +92,8 @@ public final class RepairConfiguration
         myPriorityGranularityUnit = builder.myPriorityGranularityUnit;
         myInitialDelayInMs = builder.myInitialDelayInMs;
         myHistoryLookbackIntervals = builder.myHistoryLookbackIntervals;
+        myDataCenters = Collections.unmodifiableSet(new TreeSet<>(builder.myDataCenters));
+        myRandomDataCenters = builder.myRandomDataCenters;
     }
 
     /**
@@ -215,6 +230,40 @@ public final class RepairConfiguration
     }
 
     /**
+     * Gets the datacenters a repair of type {@link RepairType#ALL_REPLICATED_RANGES} involves, besides the datacenter
+     * of the node that runs it, which is always involved.
+     *
+     * @return the datacenter names, in order, or an empty set if no datacenters are configured.
+     */
+    public Set<String> getDataCenters()
+    {
+        return myDataCenters;
+    }
+
+    /**
+     * Gets the number of datacenters, besides the datacenter of the node that runs the repair, that a repair of type
+     * {@link RepairType#ALL_REPLICATED_RANGES} involves. They are selected at random from the datacenters the table is
+     * replicated to, for each repair.
+     *
+     * @return the number of random datacenters, or empty if it is not configured.
+     */
+    public OptionalInt getRandomDataCenters()
+    {
+        return myRandomDataCenters;
+    }
+
+    /**
+     * Whether the datacenters a repair involves are restricted, by a list of datacenters or by a number of random
+     * datacenters. If not, a repair involves every datacenter the table is replicated to.
+     *
+     * @return true if the datacenters are restricted.
+     */
+    public boolean isDataCenterRestricted()
+    {
+        return !myDataCenters.isEmpty() || myRandomDataCenters.isPresent();
+    }
+
+    /**
      * Creates a new builder initialized with values from an existing configuration.
      *
      * @param from the repair configuration to copy values from.
@@ -249,7 +298,9 @@ public final class RepairConfiguration
                         + "backoff=%dms,"
                         + "repairType=%s,"
                         + "priorityGranularityUnit=%s,"
-                        + "historyLookbackIntervals=%d))",
+                        + "historyLookbackIntervals=%d,"
+                        + "dataCenters=%s,"
+                        + "randomDataCenters=%s))",
                 myRepairIntervalInMs,
                 myInitialDelayInMs,
                 myRepairWarningTimeInMs,
@@ -260,7 +311,9 @@ public final class RepairConfiguration
                 myBackoffInMs,
                 myRepairType,
                 myPriorityGranularityUnit,
-                myHistoryLookbackIntervals);
+                myHistoryLookbackIntervals,
+                myDataCenters,
+                myRandomDataCenters);
     }
 
     @Override
@@ -286,7 +339,9 @@ public final class RepairConfiguration
                 && myBackoffInMs == that.myBackoffInMs
                 && myRepairType == that.myRepairType
                 && myPriorityGranularityUnit == that.myPriorityGranularityUnit
-                && myHistoryLookbackIntervals == that.myHistoryLookbackIntervals;
+                && myHistoryLookbackIntervals == that.myHistoryLookbackIntervals
+                && Objects.equals(myDataCenters, that.myDataCenters)
+                && Objects.equals(myRandomDataCenters, that.myRandomDataCenters);
     }
 
     @Override
@@ -294,7 +349,8 @@ public final class RepairConfiguration
     {
         return Objects.hash(myRepairParallelism, myRepairIntervalInMs, myInitialDelayInMs, myRepairWarningTimeInMs,
                 myRepairErrorTimeInMs, myRepairUnwindRatio, myTargetRepairSizeInBytes, myIgnoreTWCSTables,
-                myBackoffInMs, myRepairType, myPriorityGranularityUnit, myHistoryLookbackIntervals);
+                myBackoffInMs, myRepairType, myPriorityGranularityUnit, myHistoryLookbackIntervals, myDataCenters,
+                myRandomDataCenters);
     }
 
     /**
@@ -316,6 +372,8 @@ public final class RepairConfiguration
 
         private long myInitialDelayInMs = DEFAULT_INITIAL_DELAY_IN_MS;
         private int myHistoryLookbackIntervals = DEFAULT_HISTORY_LOOKBACK_INTERVALS;
+        private Set<String> myDataCenters = Collections.emptySet();
+        private OptionalInt myRandomDataCenters = OptionalInt.empty();
 
         /**
          * Constructor.
@@ -342,6 +400,8 @@ public final class RepairConfiguration
             myBackoffInMs = from.getBackoffInMs();
             myPriorityGranularityUnit = from.getPriorityGranularityUnit();
             myHistoryLookbackIntervals = from.getHistoryLookbackIntervals();
+            myDataCenters = from.getDataCenters();
+            myRandomDataCenters = from.getRandomDataCenters();
         }
 
         /**
@@ -509,9 +569,75 @@ public final class RepairConfiguration
         }
 
         /**
+         * Set the datacenters a repair of type {@link RepairType#ALL_REPLICATED_RANGES} involves, besides the
+         * datacenter of the node that runs it, which is always involved. Datacenters the table is not replicated to
+         * are ignored when the repair runs. Cannot be combined with {@link #withRandomDataCenters(int)}.
+         *
+         * @param dataCenters The datacenter names, or null or empty for no restriction by name.
+         * @return The builder
+         */
+        public Builder withDataCenters(final Collection<String> dataCenters)
+        {
+            if (dataCenters == null)
+            {
+                myDataCenters = Collections.emptySet();
+                return this;
+            }
+            for (String name : dataCenters)
+            {
+                if (name == null || name.isBlank())
+                {
+                    throw new IllegalArgumentException("A datacenter name cannot be blank: " + dataCenters);
+                }
+            }
+            myDataCenters = new TreeSet<>(dataCenters);
+            return this;
+        }
+
+        /**
+         * Set the number of datacenters, besides the datacenter of the node that runs the repair, that a repair of
+         * type {@link RepairType#ALL_REPLICATED_RANGES} involves. They are selected at random, for each repair, from
+         * the datacenters the table is replicated to. With 0 only the datacenter of the node is involved, and if the
+         * table is replicated to fewer datacenters than the number, all of them are. Cannot be combined with
+         * {@link #withDataCenters(Collection)}.
+         *
+         * @param randomDataCenters The number of datacenters, 0 or more.
+         * @return The builder
+         */
+        public Builder withRandomDataCenters(final int randomDataCenters)
+        {
+            if (randomDataCenters < 0)
+            {
+                throw new IllegalArgumentException("The number of random datacenters cannot be negative: "
+                        + randomDataCenters);
+            }
+            myRandomDataCenters = OptionalInt.of(randomDataCenters);
+            return this;
+        }
+
+        /**
+         * Override the datacenters of this configuration with the ones a request asks for. Both the datacenters and
+         * the number of random datacenters are replaced, so what the request gives wins whatever the configuration
+         * had, also when the configuration had the other of the two. An empty selection changes nothing.
+         *
+         * @param override The datacenters the request asks for.
+         * @return The builder
+         */
+        public Builder withDataCenterOverride(final DataCenterSelection override)
+        {
+            if (!override.isEmpty())
+            {
+                myDataCenters = override.getDataCenters();
+                myRandomDataCenters = override.getRandomDataCenters();
+            }
+            return this;
+        }
+
+        /**
          * Build repair configuration.
          *
          * @return RepairConfiguration
+         * @throws IllegalArgumentException if both datacenters and a number of random datacenters are set.
          */
         public RepairConfiguration build()
         {

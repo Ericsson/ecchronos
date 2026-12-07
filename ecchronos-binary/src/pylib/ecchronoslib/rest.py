@@ -131,7 +131,7 @@ class RestRequest(object):
             try:
                 error_body = e.read().decode("utf-8")
                 error_json = json.loads(error_body)
-                error_msg = error_json.get("message", error_body)
+                error_msg = error_json.get("message") or error_json.get("error") or error_body
             except (ValueError, UnicodeDecodeError, OSError):
                 error_msg = error_body
             return RequestResult(
@@ -272,7 +272,9 @@ class RepairSchedulerRequest(RestRequest):
         allnodes="false",
         force_repair_twcs="false",
         force_repair_disabled="false",
-    ):  # pylint: disable=too-many-arguments, too-many-positional-arguments
+        datacenters=None,
+        random_datacenters=None,
+    ):  # pylint: disable=too-many-arguments, too-many-positional-arguments, too-many-locals
         request_url = RepairSchedulerRequest.repair_run_url
         separator = "?"
         if node_id:
@@ -294,6 +296,12 @@ class RepairSchedulerRequest(RestRequest):
             separator = "&"
         if force_repair_disabled is True:
             request_url += separator + "forceRepairDisabled=true"
+            separator = "&"
+        if datacenters:
+            request_url += separator + "dataCenters=" + ",".join(quote(x, safe="") for x in datacenters)
+            separator = "&"
+        if random_datacenters is not None:
+            request_url += separator + "randomDataCenters=" + str(random_datacenters)
             separator = "&"
         result = self.request(request_url, "POST")
         if result.is_successful():
@@ -421,6 +429,7 @@ class ConfigRequest(RestRequest):
         "session_window_ms",
         "cooldown_ms",
         "locks_per_resource",
+        "single_session_locks_per_datacenter",
         "max_concurrency",
         "max_wait_time_minutes",
         "hung_repair_recovery_enabled",
@@ -544,3 +553,25 @@ class VersionRequest(RestRequest):
         error/timeout) so the caller can degrade gracefully.
         """
         return self.request(VersionRequest.VERSION)
+
+
+class LoggingRequest(RestRequest):
+    URL = "repair-management/v2/logging"
+
+    def __init__(self, base_url=None, timeout=None):
+        RestRequest.__init__(self, base_url, timeout=timeout)
+
+    def _logger_url(self, logger):
+        # Quote everything, including '/', so a logger name cannot alter the request path.
+        return "{0}/{1}".format(LoggingRequest.URL, quote(logger, safe=""))
+
+    def get(self, logger=None):
+        """Get all explicitly configured loggers, or the configured and effective level of one logger."""
+        if logger is None:
+            return self.request(LoggingRequest.URL)
+        return self.request(self._logger_url(logger))
+
+    def put(self, logger, level):
+        """Set the level of a logger, or clear it with the level 'reset'."""
+        headers = {"Content-Type": "application/json"}
+        return self.request(self._logger_url(logger), "PUT", body={"level": level}, headers=headers)

@@ -57,6 +57,7 @@ public class TestConfigManagementRESTImpl
         when(myScheduleManager.getSessionWindowInMs()).thenReturn(300000L);
         when(myScheduleManager.getCooldownInMs()).thenReturn(0L);
         when(myScheduleManager.getLocksPerResource()).thenReturn(3);
+        when(myScheduleManager.getSingleSessionLocksPerDataCenter()).thenReturn(1);
         when(myScheduleManager.getMaxConcurrency()).thenReturn(0);
         when(myJmxProxyFactory.getMaxWaitTimeInMinutes()).thenReturn(40);
         when(myHungRepairSessionRecovery.isEnabled()).thenReturn(false);
@@ -75,6 +76,7 @@ public class TestConfigManagementRESTImpl
         assertThat(body.get("session_window_ms")).isEqualTo(300000L);
         assertThat(body.get("cooldown_ms")).isEqualTo(0L);
         assertThat(body.get("locks_per_resource")).isEqualTo(3);
+        assertThat(body.get("single_session_locks_per_datacenter")).isEqualTo(1);
         assertThat(body.get("max_concurrency")).isEqualTo(0);
         assertThat(body.get("max_wait_time_minutes")).isEqualTo(40);
         assertThat(body.get("hung_repair_recovery_enabled")).isEqualTo(false);
@@ -114,6 +116,31 @@ public class TestConfigManagementRESTImpl
         controller.patchConfig(patch);
 
         verify(myScheduleManager).setLocksPerResource(5);
+    }
+
+    @Test
+    public void testPatchSingleSessionLocksPerDataCenter()
+    {
+        Map<String, Object> patch = new HashMap<>();
+        patch.put("single_session_locks_per_datacenter", 2);
+
+        controller.patchConfig(patch);
+
+        verify(myScheduleManager).setSingleSessionLocksPerDataCenter(2);
+        verify(myScheduleManager, never()).setLocksPerResource(anyInt());
+    }
+
+    @Test
+    public void testPatchInvalidSingleSessionLocksPerDataCenterReturns400()
+    {
+        Map<String, Object> patch = new HashMap<>();
+        patch.put("single_session_locks_per_datacenter", 0);
+
+        ResponseEntity<Map<String, Object>> response = controller.patchConfig(patch);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(response.getBody().get("error")).isEqualTo("single_session_locks_per_datacenter must be >= 1");
+        verify(myScheduleManager, never()).setSingleSessionLocksPerDataCenter(anyInt());
     }
 
     @Test

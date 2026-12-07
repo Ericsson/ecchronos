@@ -107,16 +107,16 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- Spring boot -->
-        <org.springframework.boot.spring-boot.version>4.1.2</org.springframework.boot.spring-boot.version>
+        <org.springframework.boot.spring-boot.version>4.2.0</org.springframework.boot.spring-boot.version>
         <org.apache.tomcat.embed.version>11.0.29</org.apache.tomcat.embed.version>
-        <org.springframework.spring.version>7.0.10</org.springframework.spring.version>
-        <org.springdoc.openapi-starter-webmvc-api.version>3.2.0</org.springdoc.openapi-starter-webmvc-api.version>
+        <org.springframework.spring.version>7.1.0</org.springframework.spring.version>
+        <org.springdoc.openapi-starter-webmvc-api.version>3.2.1</org.springdoc.openapi-starter-webmvc-api.version>
         <jakarta.servlet-api.version>6.1.0</jakarta.servlet-api.version>
         <jakarta.validation-api.version>3.1.1</jakarta.validation-api.version>
-        <swagger-annotations.version>2.2.55</swagger-annotations.version>
+        <swagger-annotations.version>2.2.56</swagger-annotations.version>
 
         <!-- Metrics -->
-        <io.micrometer.version>1.17.2</io.micrometer.version>
+        <io.micrometer.version>1.18.0</io.micrometer.version>
         <io.prometheus.simpleclient.version>0.16.0</io.prometheus.simpleclient.version>
         <io.prometheus.prometheus-metrics.version>1.10.0</io.prometheus.prometheus-metrics.version>
 
@@ -126,7 +126,7 @@
         <guava.version>33.8.0-jre</guava.version>
         <caffeine.version>3.3.1</caffeine.version>
         <slf4j.version>2.0.20</slf4j.version>
-        <logback.version>1.6.6</logback.version>
+        <logback.version>1.6.8</logback.version>
         <com.fasterxml.jackson.version>2.23.0</com.fasterxml.jackson.version>
 
         <!-- Jackson -->
@@ -134,11 +134,11 @@
         <com.fasterxml.jackson.annotations.version>2.23</com.fasterxml.jackson.annotations.version>
 
         <!-- Other -->
-        <io.netty.version>4.1.140.Final</io.netty.version>
+        <io.netty.version>4.1.141.Final</io.netty.version>
 
         <!-- Tests -->
-        <awaitility.version>4.3.0</awaitility.version>
-        <mockito.core.version>5.24.0</mockito.core.version>
+        <awaitility.version>4.4.0</awaitility.version>
+        <mockito.core.version>5.25.0</mockito.core.version>
         <assertj.version>3.27.7</assertj.version>
         <junit.junit.version>4.13.2</junit.junit.version>
         <junit.platform.version>6.1.3</junit.platform.version>
@@ -170,13 +170,12 @@
         <org.apache.maven.plugins-maven-shade-plugin.version>3.6.2</org.apache.maven.plugins-maven-shade-plugin.version>
         <org.apache.maven.plugins.maven-source-plugin.version>3.4.0</org.apache.maven.plugins.maven-source-plugin.version>
         <org.apache.maven.plugins.maven-surefire-plugin.version>3.6.1</org.apache.maven.plugins.maven-surefire-plugin.version>
-        <org.apache.servicemix.tooling.depends-maven-plugin.version>1.5.0</org.apache.servicemix.tooling.depends-maven-plugin.version>
         <org.codehaus.mojo.exec-maven-plugin.version>3.7.0</org.codehaus.mojo.exec-maven-plugin.version>
-        <org.codehaus.mojo.license-maven-plugin.version>2.9.0</org.codehaus.mojo.license-maven-plugin.version>
+        <org.codehaus.mojo.license-maven-plugin.version>2.10.0</org.codehaus.mojo.license-maven-plugin.version>
         <org.jacoco.jacoco-maven-plugin.version>0.8.16</org.jacoco.jacoco-maven-plugin.version>
         <org.sonatype.central-central-publishing-maven-plugin>0.12.0</org.sonatype.central-central-publishing-maven-plugin>
         <io.fabric8.docker-maven-plugin.version>0.49.0</io.fabric8.docker-maven-plugin.version>
-        <io.github.git-commit-id.git-commit-id-maven-plugin.version>9.0.2</io.github.git-commit-id.git-commit-id-maven-plugin.version>
+        <io.github.git-commit-id.git-commit-id-maven-plugin.version>10.0.1</io.github.git-commit-id.git-commit-id-maven-plugin.version>
 
         <jolokia.adapter.version>2.6.5</jolokia.adapter.version>
 
@@ -766,20 +765,8 @@
                 </plugin>
 
                 <plugin>
-                    <groupId>org.apache.karaf.tooling</groupId>
-                    <artifactId>karaf-maven-plugin</artifactId>
-                    <version>${org.apache.karaf.tooling.karaf-maven-plugin.version}</version>
-                </plugin>
-
-                <plugin>
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-maven-plugin</artifactId>
-                </plugin>
-
-                <plugin>
-                    <groupId>org.apache.servicemix.tooling</groupId>
-                    <artifactId>depends-maven-plugin</artifactId>
-                    <version>${org.apache.servicemix.tooling.depends-maven-plugin.version}</version>
                 </plugin>
 
                 <plugin>

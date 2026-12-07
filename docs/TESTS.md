@@ -90,7 +90,7 @@ On top of that, if there's any change in the output of ecctool the [examples](EC
 
 Make sure to add tests to the relevant phase(s) when possible.
 If mocks or a single Apache Cassandra instance is necessary it may be run as a unit test.
-If multiple Apache Cassandra instances are necessary then test cases should be added to `standalone-integration` and/or `osgi-integration` tests.
+If multiple Apache Cassandra instances are necessary then test cases should be added to `standalone-integration` tests.
 If HTTP related functionality is changed then `ecchronos-binary` test cases should be changed.
 
 ## Running the tests
@@ -109,6 +109,26 @@ Make sure to add test cases to the appropriate test suite.
 
 The unit tests are run by `mvn clean test`.
 They are running simple tests that sometimes utilize a single embedded Cassandra node.
+
+#### ecctool Python unit tests
+
+The ecctool unit tests in `ecchronos-binary/src/test/bin` that do not need a Cassandra cluster (`test_ecctool_*.py`,
+`test_rest_timeout.py` and `test_primary_range_repair_lib.py`) are not part of the Maven build. They run in CI as the
+"Python unit tests" job, once per workflow run, and need neither Java, Maven nor Docker. To run them locally:
+
+```bash
+python3 -m pip install pytest==9.2.0
+cd ecchronos-binary
+python3 -m pytest --noconftest src/test/bin/test_ecctool_*.py src/test/bin/test_rest_timeout.py src/test/bin/test_primary_range_repair_lib.py
+```
+
+`--noconftest` is required. `conftest.py` imports `global_variables.py`, which needs the cluster test environment
+(`BASE_DIR`, `JOLOKIA_VERSION`, `ECC_TEST_NET_PREFIX` and more) that these tests do not use.
+`scripts/run-ci.sh python-unit` runs the same command.
+
+The other files in that directory (`test_ecchronos.py`, `test_topology.py` and so on) are integration tests that need
+the cluster and are run by the Maven profiles described below. Do not name a test that needs the cluster
+`test_ecctool_*.py`, as the job above would then pick it up and fail.
 
 ### Docker tests
 
@@ -143,9 +163,7 @@ mvn package -Dbuild-cassandra-test-jar -DskipTests
 ### Integration tests
 
 The integration tests tries to start ecChronos with a cluster of nodes and verfiy that repairs are run.
-They are activated by using `-P osgi-integration-tests` or `-P standalone-integration-tests`.
-It is possible to run either OSGi integration tests or the standalone tests without the other.
-This can be done by running either `mvn clean install -P docker-integration-test,osgi-integration-tests` or `mvn clean install -P docker-integration-test,standalone-integration-tests`.
+They are activated by using `-P standalone-integration-tests`, e.g. `mvn clean install -P standalone-integration-tests`.
 
 ### Acceptance tests
 
@@ -177,6 +195,67 @@ This profile is optimized for local development:
 To run:
 ```bash
 mvn clean install -Dlocalprecommit.tests
+```
+
+#### Incremental repair tests (`incremental-repair-integration-tests`)
+These profiles run `test_incremental_repair.py` and `test_incremental_repair_migration.py` against a real 4 node,
+2 datacenter cluster. They are not part of `python-integration-tests`, which runs `test_ecchronos.py`.
+
+- `incremental-repair-integration-tests` is the CI profile, with TLS and authentication.
+- `local-incremental-repair-integration-tests` is the local one, without.
+
+```bash
+mvn verify -P local-incremental-repair-integration-tests -Dit.cassandra.version=5.0 -DskipUTs
+```
+
+#### Primary range repair tests (`primary-range-repair-integration-tests`)
+These profiles run `test_primary_range_repair.py` against the same kind of cluster, as a suite of its own so that it can
+be run, and fail, without the incremental repair tests.
+
+- `primary-range-repair-integration-tests` is the CI profile, with TLS and authentication.
+- `local-primary-range-repair-integration-tests` is the local one, without.
+
+```bash
+mvn verify -P local-primary-range-repair-integration-tests -Dit.cassandra.version=5.0 -DskipUTs
+```
+
+`test_primary_range_repair.py` creates its own keyspace and does not use the tables in `create_keyspaces.cql`. They are
+shared with the behave and topology tests, which assert the exact set of tables and schedules, so a table added there
+affects those suites. It takes the locks it needs to hold in `ecchronos.lock` itself, with a TTL, and releases them
+afterwards. The parsing and the checks it uses are in `primary_range_repair_lib.py`, which is unit tested without a
+cluster, see above.
+
+#### All replicated ranges repair tests (`all-replicated-ranges-repair-integration-tests`)
+These profiles run `test_all_replicated_ranges_repair.py`, in the same way and as a suite of its own, so that it can be
+run, and fail, without the other repair tests.
+
+- `all-replicated-ranges-repair-integration-tests` is the CI profile, with TLS and authentication.
+- `local-all-replicated-ranges-repair-integration-tests` is the local one, without.
+
+```bash
+mvn verify -P local-all-replicated-ranges-repair-integration-tests -Dit.cassandra.version=5.0 -DskipUTs
+```
+
+The test relies on the topology of the test cluster: two nodes in each datacenter, and a test keyspace replicated
+`{datacenter1: 2, datacenter2: 1}`. Every node of `datacenter1` then replicates every token range, and every range has
+one replica in `datacenter2`. That is what lets it show that a repair of one node covers the whole table, with the other
+datacenter taking part, by reading `system_distributed.repair_history`. Like the primary range test it creates its own
+keyspace, takes the locks it holds itself, and keeps its parsing and checks in `primary_range_repair_lib.py`, which both
+tests share. The two repair types take the same locks, so the lock tests are the same.
+
+It also covers the datacenters an on-demand repair can choose, with `--random_datacenters 0` and `--datacenters`: it reads
+the `dataCenters` option Cassandra started the repair with from `system_distributed.parent_repair_history`, checks which
+nodes took part, and shows that a repair of `datacenter1` alone completes while the lock of `datacenter2` is held. The
+behave features `ecctool-run-repair.feature` and `ecc-rest-repair.feature` have scenarios for the same options: a
+repair that is accepted, and the requests that are refused (datacenters for another repair type, both kinds at once, a
+negative number).
+
+The number of slots of the datacenter locks (`lock_factory.cas.single_session_locks_per_datacenter`) is covered by a
+second configuration of the same suite. It runs last: the agent is started again with two slots, and the test checks
+that the agent reports them, that a repair completes while slot 1 of each datacenter is held, and that it waits while
+both slots of a datacenter are held. Whether two repairs of different tables really run at the same time is not tested
+with real repairs, as it depends on when each node looks for work. `TestSingleSessionLockSlots` (unit test) shows it for
+the locks, with the real resource factory and lock factory on a lock table that keeps who holds what.
 
 ### Running acceptance/integration tests towards local ccm cluster
 
@@ -209,11 +288,6 @@ mvn clean install -P local-python-integration-tests
 Standalone integration tests
 ```
 mvn clean install -P local-standalone-integration-tests
-```
-
-OSGi integration tests
-```
-mvn clean install -P local-osgi-integration-tests
 ```
 
 All the above in one property.
@@ -404,4 +478,3 @@ The test cases needs to be run with the following system properties set:
 ### Break down into end to end tests
 
 The `standalone-integration` tests runs a setup similar to the standalone application to verify automated repairs.
-The `osgi-integration` tests runs in a OSGi environment to verify that all services are available and verifies automated repairs.

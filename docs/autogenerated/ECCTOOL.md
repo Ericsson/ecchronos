@@ -4,7 +4,7 @@ ecctool is a command line utility used to perform operations toward an ecChronos
 
 ```console
 usage: ecctool [-h]
-               {config,metrics,rejections,repair-info,repair-sessions,repairs,run-repair,running-job,schedules,start,state,status,stop,version}
+               {config,get-logging-level,set-logging-level,metrics,rejections,repair-info,repair-sessions,repairs,run-repair,running-job,schedules,start,state,status,stop,version}
                ...
 ```
 
@@ -20,6 +20,7 @@ Show or update ecChronos configuration.
 usage: ecctool config [-h] [--session-window SESSION_WINDOW]
                       [--cooldown COOLDOWN]
                       [--locks-per-resource LOCKS_PER_RESOURCE]
+                      [--single-session-locks-per-datacenter SINGLE_SESSION_LOCKS_PER_DATACENTER]
                       [--max-concurrency MAX_CONCURRENCY]
                       [--max-wait-time MAX_WAIT_TIME]
                       [--hung-repair-recovery {on,off}]
@@ -45,6 +46,10 @@ cooldown duration (e.g. 5m, 30s, 300000)
 locks per resource
 
 
+### --single-session-locks-per-datacenter &lt;single_session_locks_per_datacenter&gt;
+locks per datacenter of primary_range and all_replicated_ranges repairs (&gt;= 1)
+
+
 ### --max-concurrency &lt;max_concurrency&gt;
 max concurrent scheduler threads (0 = unbounded, one thread per managed node)
 
@@ -67,6 +72,35 @@ bypass the coordinator check and send the fail command to all managed nodes
 
 ### --hung-repair-force {on,off}
 value of the force flag passed to failSession, used for all requests
+
+
+### -u &lt;url&gt;, --url &lt;url&gt;
+ecchronos host URL (format: [http:/](http:/)/&lt;host&gt;:&lt;port&gt;)
+
+
+### -T &lt;timeout&gt;, --timeout &lt;timeout&gt;
+request timeout in seconds (default: 30, or set ECCTOOL_TIMEOUT_SECONDS)
+
+## ecctool get-logging-level
+
+Show the log levels of a running ecChronos agent. Without a logger, all loggers with an explicitly configured level (and ROOT) are shown. With a logger, both its configured and its effective level are shown; the configured level is empty when the logger inherits its level.
+
+```console
+usage: ecctool get-logging-level [-h] [-o OUTPUT] [-u URL] [-T TIMEOUT]
+                                 [logger]
+```
+
+
+### logger
+logger name, ROOT for the root logger
+
+
+### -h, --help
+show this help message and exit
+
+
+### -o &lt;output&gt;, --output &lt;output&gt;
+output formats: json (defaults to no format)
 
 
 ### -u &lt;url&gt;, --url &lt;url&gt;
@@ -510,8 +544,10 @@ Triggers a manual repair in ecChronos. This will be done through the Cassandra J
 
 ```console
 usage: ecctool run-repair [-h] [-c COLUMNS] [-n NODE] [-u URL] [-T TIMEOUT]
-                          [-o OUTPUT] [-r REPAIR_TYPE] [-f] [-e] [-a]
-                          [-k KEYSPACE] [-t TABLE]
+                          [-o OUTPUT] [-r REPAIR_TYPE]
+                          [--datacenters DATACENTERS]
+                          [--random_datacenters RANDOM_DATACENTERS] [-f] [-e]
+                          [-a] [-k KEYSPACE] [-t TABLE]
 ```
 
 
@@ -540,7 +576,15 @@ output formats: json, table (default)
 
 
 ### -r &lt;repair_type&gt;, --repair_type &lt;repair_type&gt;
-type of repair (accepted values: vnode, parallel_vnode and incremental)
+type of repair (accepted values: vnode, parallel_vnode, incremental, primary_range and all_replicated_ranges)
+
+
+### --datacenters &lt;datacenters&gt;
+comma separated datacenters to repair, instead of the ones that are configured (only for repair type all_replicated_ranges). The local datacenter is always repaired
+
+
+### --random_datacenters &lt;random_datacenters&gt;
+number of random datacenters to repair, instead of the datacenters that are configured (only for repair type all_replicated_ranges). The local datacenter is always repaired
 
 
 ### -f, --forceRepairTWCS
@@ -631,6 +675,39 @@ output formats: json, table (default)
 
 ### -t &lt;table&gt;, --table &lt;table&gt;
 table (requires -k/–keyspace and is mutually exclusive with -n/–node)
+
+
+### -u &lt;url&gt;, --url &lt;url&gt;
+ecchronos host URL (format: [http:/](http:/)/&lt;host&gt;:&lt;port&gt;)
+
+
+### -T &lt;timeout&gt;, --timeout &lt;timeout&gt;
+request timeout in seconds (default: 30, or set ECCTOOL_TIMEOUT_SECONDS)
+
+## ecctool set-logging-level
+
+Set the log level of a logger in a running ecChronos agent without restarting it. The change is applied to the running agent only and is lost when it restarts. Very verbose levels such as TRACE can produce a lot of output and fill the disk on a busy agent.
+
+```console
+usage: ecctool set-logging-level [-h] [-o OUTPUT] [-u URL] [-T TIMEOUT]
+                                 logger LEVEL
+```
+
+
+### logger
+logger name, ROOT for the root logger
+
+
+### level
+one of TRACE, DEBUG, INFO, WARN, ERROR, OFF, or ‘reset’ to clear the explicit level so the logger inherits again (not allowed for ROOT)
+
+
+### -h, --help
+show this help message and exit
+
+
+### -o &lt;output&gt;, --output &lt;output&gt;
+output formats: json (defaults to no format)
 
 
 ### -u &lt;url&gt;, --url &lt;url&gt;

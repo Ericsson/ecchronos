@@ -206,6 +206,13 @@ public final class OngoingJob
      */
     public void startClusterWideJob(final RepairType repairType)
     {
+        if (!distributesTokenRanges(repairType))
+        {
+            // Nothing to distribute: the job of every managed node already exists (scheduleClusterWideJob creates
+            // one per node) and each node repairs its own ranges. Writing rows for other nodes as well would start
+            // additional repairs.
+            return;
+        }
         Map<LongTokenRange, ImmutableSet<DriverNode>> allTokenRanges =
                 myReplicationState.getTokenRanges(myTableReference, myCurrentNode);
 
@@ -221,6 +228,23 @@ public final class OngoingJob
             Set<LongTokenRange> repairedRanges = repairedRangesPerNode.get(node);
             createClusterWideJob(node, remainingRanges, repairedRanges, repairType);
         }
+    }
+
+    /**
+     * Whether a cluster-wide job of the given type hands out rows to other nodes, based on how the token ranges are
+     * assigned to them. Primary range and all replicated ranges repair do not: every managed node has its own job
+     * and repairs its own ranges, so extra rows would run extra repairs.
+     *
+     * @param repairType the repair type.
+     * @return true if rows are written for the nodes the token ranges are assigned to.
+     */
+    private static boolean distributesTokenRanges(final RepairType repairType)
+    {
+        return switch (repairType)
+        {
+            case VNODE, PARALLEL_VNODE, INCREMENTAL -> true;
+            case PRIMARY_RANGE, ALL_REPLICATED_RANGES -> false;
+        };
     }
 
     private void distributeTokenRanges(
@@ -269,7 +293,26 @@ public final class OngoingJob
                                       final Set<LongTokenRange> repairedRanges,
                                       final RepairType repairType)
     {
+        StoredRangeState rangeState = switch (repairType)
+        {
+            // Incremental, primary range and all replicated ranges repair are not tracked per token range.
+            case INCREMENTAL, PRIMARY_RANGE, ALL_REPLICATED_RANGES -> new StoredRangeState(0, Collections.emptySet());
+            case VNODE, PARALLEL_VNODE ->
+                    new StoredRangeState(allTokenRanges(remainingRanges, repairedRanges).hashCode(), repairedRanges);
+        };
 
+        myOnDemandStatus.addNewJob(
+                node.getId(),
+                myJobId,
+                myTableReference,
+                rangeState.tokenMapHash(),
+                rangeState.repairedRanges(),
+                repairType);
+    }
+
+    private static Set<LongTokenRange> allTokenRanges(final Set<LongTokenRange> remainingRanges,
+                                                      final Set<LongTokenRange> repairedRanges)
+    {
         Set<LongTokenRange> allTokenRanges = new HashSet<>();
         if (remainingRanges != null)
         {
@@ -279,27 +322,17 @@ public final class OngoingJob
         {
             allTokenRanges.addAll(repairedRanges);
         }
+        return allTokenRanges;
+    }
 
-        if (repairType == RepairType.INCREMENTAL)
-        {
-            myOnDemandStatus.addNewJob(
-                    node.getId(),
-                    myJobId,
-                    myTableReference,
-                    0,
-                    Collections.emptySet(),
-                    repairType);
-        }
-        else
-        {
-            myOnDemandStatus.addNewJob(
-                    node.getId(),
-                    myJobId,
-                    myTableReference,
-                    allTokenRanges.hashCode(),
-                    repairedRanges,
-                    repairType);
-        }
+    /**
+     * The token range state persisted when a cluster-wide job is created, which depends on the repair type.
+     *
+     * @param tokenMapHash the token map hash to store.
+     * @param repairedRanges the ranges already repaired, may be {@code null}.
+     */
+    private record StoredRangeState(int tokenMapHash, Set<LongTokenRange> repairedRanges)
+    {
     }
 
     /**

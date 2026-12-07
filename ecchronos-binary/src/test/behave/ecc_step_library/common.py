@@ -29,6 +29,8 @@ REPAIR_HEADER = r"| NodeID | JobID | Keyspace | Table | Status | Repaired(%) | C
 REPAIR_ROW_FORMAT_PATTERN = r"\| .* \| .* \| {0} \| {1} \| (COMPLETED|IN_QUEUE|WARNING|ERROR) \| \d+[.]\d+ \| .* \| {2} \|"  # pylint: disable=line-too-long
 REPAIR_NODEID_ERROR = "--node or --all must be specified, but not both."
 REPAIR_REQUEST_FAILED = "Repair Request Failed"
+REPAIR_DATACENTERS_BOTH_ERROR = "--datacenters and --random_datacenters cannot both be specified."
+REPAIR_DATACENTERS_TYPE_ERROR = "--datacenters and --random_datacenters require --repair_type all_replicated_ranges."
 
 
 def table_row(template, keyspace, table, repair_type=None):
@@ -144,6 +146,16 @@ def step_validate_nodeid_error(context):
 def step_validate_repair_failed_error(context):
     assert len(context.header) == 1, context.header
     assert context.header[0].startswith(REPAIR_REQUEST_FAILED), context.header[0]
+
+
+@then("the output should contain a datacenters and random datacenters error message")
+def step_validate_datacenters_both_error(context):
+    validate_nodeid_error(context.header, REPAIR_DATACENTERS_BOTH_ERROR)
+
+
+@then("the output should contain a datacenters repair type error message")
+def step_validate_datacenters_type_error(context):
+    validate_nodeid_error(context.header, REPAIR_DATACENTERS_TYPE_ERROR)
 
 
 @then("the output should contain a repair row for {keyspace}.{table} with type {repair_type}")

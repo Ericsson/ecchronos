@@ -25,10 +25,13 @@ public class CasLockFactoryConfig
     private static final String DEFAULT_KEYSPACE_NAME = "ecchronos";
     private static final int MIN_LOCKS_PER_RESOURCE = 1;
     private static final int DEFAULT_LOCKS_PER_RESOURCE = 3;
+    private static final int MIN_SINGLE_SESSION_LOCKS_PER_DATACENTER = 1;
+    private static final int DEFAULT_SINGLE_SESSION_LOCKS_PER_DATACENTER = 1;
     private String myKeyspaceName = DEFAULT_KEYSPACE_NAME;
     private long myExpiryTimeInSeconds = DEFAULT_EXPIRY_TIME_IN_SECONDS;
     private ConsistencyType myConsistencySerial = ConsistencyType.SERIAL;
     private int myLocksPerResource = DEFAULT_LOCKS_PER_RESOURCE;
+    private int mySingleSessionLocksPerDataCenter = DEFAULT_SINGLE_SESSION_LOCKS_PER_DATACENTER;
 
     /** Default constructor. */
     public CasLockFactoryConfig()
@@ -114,5 +117,28 @@ public class CasLockFactoryConfig
             throw new IllegalArgumentException("locks_per_resource must be at least 1");
         }
         myLocksPerResource = locksPerResource;
+    }
+
+    /**
+     * Returns the number of locks per datacenter of the repair types PRIMARY_RANGE and ALL_REPLICATED_RANGES.
+     * @return the number of locks per datacenter
+     */
+    public final int getSingleSessionLocksPerDataCenter()
+    {
+        return mySingleSessionLocksPerDataCenter;
+    }
+
+    /**
+     * Sets the number of locks per datacenter of the repair types PRIMARY_RANGE and ALL_REPLICATED_RANGES.
+     * @param locksPerDataCenter the number of locks per datacenter, must be at least 1
+     */
+    @JsonProperty ("single_session_locks_per_datacenter")
+    public final void setSingleSessionLocksPerDataCenter(final int locksPerDataCenter)
+    {
+        if (locksPerDataCenter < MIN_SINGLE_SESSION_LOCKS_PER_DATACENTER)
+        {
+            throw new IllegalArgumentException("single_session_locks_per_datacenter must be at least 1");
+        }
+        mySingleSessionLocksPerDataCenter = locksPerDataCenter;
     }
 }

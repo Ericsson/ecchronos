@@ -21,8 +21,11 @@ import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.IncrementalOnDemand
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OnDemandRepairJob;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OnDemandStatus;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OngoingJob;
+import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.SingleSessionOnDemandRepairJob;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.VnodeOnDemandRepairJob;
+import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.singlesession.ReplicatedRangesCoverage;
 import com.ericsson.bss.cassandra.ecchronos.core.jmx.DistributedJmxProxyFactory;
+import com.ericsson.bss.cassandra.ecchronos.core.repair.config.DataCenterSelection;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
 import com.ericsson.bss.cassandra.ecchronos.core.state.RepairHistory;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
@@ -31,6 +34,7 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 
@@ -50,6 +54,7 @@ public final class OnDemandRepairJobFactory
     private final CassandraMetrics myCassandraMetrics;
     private final int myRetryAttempts;
     private final long myRetryBackoffMs;
+    private final Optional<ReplicatedRangesCoverage> myReplicatedRangesCoverage;
 
     private OnDemandRepairJobFactory(final Builder builder)
     {
@@ -64,6 +69,9 @@ public final class OnDemandRepairJobFactory
         myCassandraMetrics = builder.myCassandraMetrics;
         myRetryAttempts = builder.myRetryAttempts;
         myRetryBackoffMs = builder.myRetryBackoffMs;
+        myReplicatedRangesCoverage = Optional.ofNullable(builder.myOnDemandStatus)
+                .map(status -> new ReplicatedRangesCoverage(builder.myReplicationState,
+                        () -> status.getNodes().values()));
     }
 
     /**
@@ -74,27 +82,74 @@ public final class OnDemandRepairJobFactory
      */
     public OnDemandRepairJob createFromOngoingJob(final OngoingJob ongoingJob)
     {
+        return createFromOngoingJob(ongoingJob, DataCenterSelection.none());
+    }
+
+    /**
+     * Create an OnDemandRepairJob from an existing OngoingJob, with datacenters of its own.
+     *
+     * @param ongoingJob The ongoing job to create a repair job for.
+     * @param dataCenters The datacenters that replace the ones of the repair configuration. Empty for none.
+     * @return A new OnDemandRepairJob.
+     */
+    public OnDemandRepairJob createFromOngoingJob(final OngoingJob ongoingJob, final DataCenterSelection dataCenters)
+    {
         Node node = getNodeByHostId(ongoingJob.getHostId());
-        RepairConfiguration repairConfiguration = RepairConfiguration.newBuilder(myRepairConfiguration)
-                .withRepairType(ongoingJob.getRepairType())
-                .build();
-        if (ongoingJob.getRepairType().equals(RepairType.INCREMENTAL))
+        RepairConfiguration repairConfiguration = effectiveConfiguration(ongoingJob.getRepairType(), dataCenters);
+        return switch (ongoingJob.getRepairType())
         {
-            return new IncrementalOnDemandRepairJob.Builder()
-                    .withJmxProxyFactory(myJmxProxyFactory)
-                    .withTableRepairMetrics(myTableRepairMetrics)
-                    .withRepairLockType(myRepairLockType)
-                    .withOnFinished(id -> myOnFinishedHook.accept(id, ongoingJob.getHostId()))
-                    .withRepairConfiguration(repairConfiguration)
-                    .withReplicationState(myReplicationState)
-                    .withRepairHistory(myRepairHistory)
-                    .withCassandraMetrics(myCassandraMetrics)
-                    .withOngoingJob(ongoingJob)
-                    .withNode(node)
-                    .withRetryAttempts(myRetryAttempts)
-                    .withRetryBackoffMs(myRetryBackoffMs)
-                    .build();
-        }
+            case INCREMENTAL -> createIncrementalJob(ongoingJob, node, repairConfiguration);
+            case VNODE, PARALLEL_VNODE -> createVnodeJob(ongoingJob, node, repairConfiguration);
+            case PRIMARY_RANGE, ALL_REPLICATED_RANGES -> createSingleSessionJob(ongoingJob, node, repairConfiguration);
+        };
+    }
+
+    private OnDemandRepairJob createSingleSessionJob(
+            final OngoingJob ongoingJob,
+            final Node node,
+            final RepairConfiguration repairConfiguration)
+    {
+        return new SingleSessionOnDemandRepairJob.Builder()
+                .withJmxProxyFactory(myJmxProxyFactory)
+                .withTableRepairMetrics(myTableRepairMetrics)
+                .withRepairLockType(myRepairLockType)
+                .withOnFinished(id -> myOnFinishedHook.accept(id, ongoingJob.getHostId()))
+                .withRepairConfiguration(repairConfiguration)
+                .withReplicationState(myReplicationState)
+                .withRepairHistory(myRepairHistory)
+                .withOngoingJob(ongoingJob)
+                .withNode(node)
+                .withRetryAttempts(myRetryAttempts)
+                .withRetryBackoffMs(myRetryBackoffMs)
+                .build();
+    }
+
+    private OnDemandRepairJob createIncrementalJob(
+            final OngoingJob ongoingJob,
+            final Node node,
+            final RepairConfiguration repairConfiguration)
+    {
+        return new IncrementalOnDemandRepairJob.Builder()
+                .withJmxProxyFactory(myJmxProxyFactory)
+                .withTableRepairMetrics(myTableRepairMetrics)
+                .withRepairLockType(myRepairLockType)
+                .withOnFinished(id -> myOnFinishedHook.accept(id, ongoingJob.getHostId()))
+                .withRepairConfiguration(repairConfiguration)
+                .withReplicationState(myReplicationState)
+                .withRepairHistory(myRepairHistory)
+                .withCassandraMetrics(myCassandraMetrics)
+                .withOngoingJob(ongoingJob)
+                .withNode(node)
+                .withRetryAttempts(myRetryAttempts)
+                .withRetryBackoffMs(myRetryBackoffMs)
+                .build();
+    }
+
+    private OnDemandRepairJob createVnodeJob(
+            final OngoingJob ongoingJob,
+            final Node node,
+            final RepairConfiguration repairConfiguration)
+    {
         return new VnodeOnDemandRepairJob.Builder()
                 .withJmxProxyFactory(myJmxProxyFactory)
                 .withTableRepairMetrics(myTableRepairMetrics)
@@ -123,6 +178,42 @@ public final class OnDemandRepairJobFactory
                                           final RepairType repairType,
                                           final UUID hostId)
     {
+        return createNewJob(tableReference, isClusterWide, repairType, hostId, DataCenterSelection.none());
+    }
+
+    /**
+     * Create a new OngoingJob and return the corresponding OnDemandRepairJob, with datacenters of its own.
+     *
+     * @param tableReference The table to repair.
+     * @param isClusterWide Whether this is a cluster-wide job.
+     * @param repairType The repair type.
+     * @param hostId The host to run on.
+     * @param dataCenters The datacenters that replace the ones of the repair configuration. Empty for none.
+     * @return A new OnDemandRepairJob.
+     * @throws IllegalArgumentException If datacenters are given for a repair type other than
+     *         {@link RepairType#ALL_REPLICATED_RANGES}.
+     */
+    public OnDemandRepairJob createNewJob(final TableReference tableReference,
+                                          final boolean isClusterWide,
+                                          final RepairType repairType,
+                                          final UUID hostId,
+                                          final DataCenterSelection dataCenters)
+    {
+        if (!dataCenters.isEmpty() && repairType != RepairType.ALL_REPLICATED_RANGES)
+        {
+            throw new IllegalArgumentException("Datacenters can only be given to an " + RepairType.ALL_REPLICATED_RANGES
+                    + " repair, not to " + repairType);
+        }
+        if (repairType == RepairType.ALL_REPLICATED_RANGES)
+        {
+            RepairConfiguration repairConfiguration = effectiveConfiguration(repairType, dataCenters);
+            myReplicatedRangesCoverage.ifPresent(coverage ->
+            {
+                Node node = getNodeByHostId(hostId);
+                coverage.warnIfUncovered(node, tableReference);
+                coverage.warnIfDataCentersAreNotReplicatedTo(node, tableReference, repairConfiguration);
+            });
+        }
         OngoingJob ongoingJob = new OngoingJob.Builder()
                 .withOnDemandStatus(myOnDemandStatus)
                 .withTableReference(tableReference)
@@ -134,7 +225,16 @@ public final class OnDemandRepairJobFactory
         {
             ongoingJob.startClusterWideJob(repairType);
         }
-        return createFromOngoingJob(ongoingJob);
+        return createFromOngoingJob(ongoingJob, dataCenters);
+    }
+
+    private RepairConfiguration effectiveConfiguration(final RepairType repairType,
+                                                       final DataCenterSelection dataCenters)
+    {
+        return RepairConfiguration.newBuilder(myRepairConfiguration)
+                .withRepairType(repairType)
+                .withDataCenterOverride(dataCenters)
+                .build();
     }
 
     private Node getNodeByHostId(final UUID hostId)
