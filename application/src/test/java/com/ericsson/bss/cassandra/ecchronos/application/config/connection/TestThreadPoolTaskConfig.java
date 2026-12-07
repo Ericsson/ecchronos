@@ -14,9 +14,9 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.application.config.connection;
 
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -71,7 +71,7 @@ class TestThreadPoolTaskConfig
 
     private void rejects(final String pool, final String message)
     {
-        JsonMappingException exception = assertThrows(JsonMappingException.class, () -> readPool(pool));
+        DatabindException exception = assertThrows(DatabindException.class, () -> readPool(pool));
         assertTrue(exception.getCause().getMessage().contains(message), exception::getMessage);
     }
 }
