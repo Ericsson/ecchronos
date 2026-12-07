@@ -114,18 +114,18 @@ jobs:
     # Keep the steps in sync with the unit-tests job in quick-checks.yml.
     needs: warm-maven-cache
     # Runs on JDK ${{ matrix.java }} and compiles to the matching bytecode target (-Djava.version).
-    # JDK 17 -> target 17 and JDK 21 -> target 21.
-    # JDK 21 runs the Cassandra-backed unit tests against Cassandra 6.0 (-Dit.cassandra.version). JDK 17 passes no
-    # version, so the tests use their own defaults (cassandra:latest, and 4.1 for the 4-node compose cluster).
+    # JDK 17 -> target 17, JDK 21 -> target 21 and JDK 25 -> target 25.
+    # JDK 25 runs the Cassandra-backed unit tests against Cassandra 6.0 (-Dit.cassandra.version). JDK 17 and 21 pass
+    # no version, so the tests use their own defaults (cassandra:latest, and 4.1 for the 4-node compose cluster).
     name: "Unit tests${{ matrix.cassandra && format(' - Cassandra {0}', matrix.cassandra) || '' }} - Java ${{ matrix.java }}"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        java: [17, 21]
+        java: [17, 21, 25]
         include:
-          - java: 21
+          - java: 25
             cassandra: "6.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -162,7 +162,7 @@ jobs:
         with:
           version: '2.31.0'
 
-      # net.bytebuddy.experimental=true lets Mockito/ByteBuddy run on JDK 21.
+      # net.bytebuddy.experimental=true lets Mockito/ByteBuddy run on newer JDKs (21, 25).
       - run: mvn test jacoco:report -Djava.version=$JAVA_VERSION $CASSANDRA_FLAG -Dnet.bytebuddy.experimental=true -B
         id: tests
         env:
@@ -230,17 +230,17 @@ jobs:
     # Unit tests and the style check run in the separate unit-tests and style-check jobs above.
     #
     # The Cassandra containers do not depend on the runtime JDK, so most integration suites run on JDK 17 only.
-    # A subset also runs on JDK 21; see the java 21 entries under exclude below.
+    # A subset also runs on JDK 21 and JDK 25; see the java 21 and java 25 entries under exclude below.
     # To change that, edit the exclude list.
     #
-    # Cassandra version: JDK 17 jobs use the version set per suite (4.1 or 5.0). All JDK 21 jobs use Cassandra 6.0,
-    # set by the last include entry, which overrides the per-suite version.
+    # Cassandra version: JDK 17 and 21 jobs use the version set per suite (4.1 or 5.0). All JDK 25 jobs use
+    # Cassandra 6.0, set by the last include entry, which overrides the per-suite version.
     #
     # The matrix is suite x mode:
     #   suite: which integration suite to run (Maven profile, default Cassandra version, module that holds the reports)
     #   mode:  plain, Jolokia, or Jolokia with PEM certificates
     # The job name is "<prefix><label><suffix> - Cassandra <v> - Java <n>",
-    # e.g. "Jolokia Python integration - PEM - Cassandra 6.0 - Java 21".
+    # e.g. "Jolokia Python integration - PEM - Cassandra 6.0 - Java 25".
     # Only the "All tests passed" job is a required status check, so job names can change freely.
     name: "${{ matrix.prefix }}${{ matrix.label }}${{ matrix.suffix }} - Cassandra ${{ matrix.cassandra }} - Java ${{ matrix.java }}"
     runs-on: ubuntu-latest
@@ -248,7 +248,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java: [17, 21]
+        java: [17, 21, 25]
         suite:
           - standalone-4-1
           - standalone
@@ -271,8 +271,8 @@ jobs:
           # There is no PEM variant of the standalone suite.
           - suite: standalone
             mode: jolokia-pem
-          # JDK 21 only runs a subset: standalone (plain), topology (plain) and python (jolokia, jolokia-pem).
-          # Everything else runs on JDK 17 only.
+          # JDK 21 and JDK 25 only run a subset: standalone (plain), topology (plain) and python (jolokia,
+          # jolokia-pem). Everything else runs on JDK 17 only.
           - java: 21
             suite: standalone-4-1
           - java: 21
@@ -293,6 +293,28 @@ jobs:
             suite: topology
             mode: jolokia
           - java: 21
+            suite: topology
+            mode: jolokia-pem
+          - java: 25
+            suite: standalone-4-1
+          - java: 25
+            suite: standalone
+            mode: jolokia
+          - java: 25
+            suite: datacenter-aware
+          - java: 25
+            suite: incremental
+          - java: 25
+            suite: primary-range
+          - java: 25
+            suite: all-replicated-ranges
+          - java: 25
+            suite: python
+            mode: plain
+          - java: 25
+            suite: topology
+            mode: jolokia
+          - java: 25
             suite: topology
             mode: jolokia-pem
         include:
@@ -345,9 +367,9 @@ jobs:
             prefix: "Jolokia "
             suffix: " - PEM"
             mode_flags: "-Dit.jolokia.enabled=true -Dit.jmx.pem.enabled=true"
-          # All JDK 21 jobs run against Cassandra 6.0. This must stay the last include entry: a later include
+          # All JDK 25 jobs run against Cassandra 6.0. This must stay the last include entry: a later include
           # overwrites values added by earlier ones, so it replaces the per-suite Cassandra version above.
-          - java: 21
+          - java: 25
             cassandra: "6.0"
 
     steps:
@@ -389,7 +411,7 @@ jobs:
           version: '2.31.0'
 
       # Runs on JDK ${{ matrix.java }}; -Djava.version sets the matching bytecode
-      # target. net.bytebuddy.experimental=true lets Mockito/ByteBuddy run on JDK 21.
+      # target. net.bytebuddy.experimental=true lets Mockito/ByteBuddy run on newer JDKs (21, 25).
       - run: mvn $MAVEN_GOALS -Djava.version=$JAVA_VERSION -Dnet.bytebuddy.experimental=true -B
         id: tests
         env:
