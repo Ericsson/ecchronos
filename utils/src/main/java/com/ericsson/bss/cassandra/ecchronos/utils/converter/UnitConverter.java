@@ -14,6 +14,8 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.utils.converter;
 
+import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -27,6 +29,8 @@ public final class UnitConverter
     private static final long ONE_KIB = 1024L;
     private static final long ONE_MIB = 1024L * ONE_KIB;
     private static final long ONE_GIB = 1024L * ONE_MIB;
+
+    private static final Map<String, Long> MULTIPLIERS = Map.of("k", ONE_KIB, "m", ONE_MIB, "g", ONE_GIB);
 
     private UnitConverter()
     {
@@ -49,13 +53,8 @@ public final class UnitConverter
         }
         long baseValue = Long.parseLong(matcher.group(1));
 
-        long multiplier = switch (matcher.group(2))
-        {
-            case "g", "G" -> ONE_GIB;
-            case "m", "M" -> ONE_MIB;
-            case "k", "K" -> ONE_KIB;
-            default -> 1L;
-        };
+        // The pattern only admits k/K, m/M, g/G or no suffix, which means bytes.
+        long multiplier = MULTIPLIERS.getOrDefault(matcher.group(2).toLowerCase(Locale.ROOT), 1L);
         if (baseValue > Long.MAX_VALUE / multiplier)
         {
             throw new IllegalArgumentException("Size exceeds the maximum byte count: " + value);

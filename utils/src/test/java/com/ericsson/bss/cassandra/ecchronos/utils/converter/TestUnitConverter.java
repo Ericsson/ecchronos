@@ -1,5 +1,5 @@
 /*
- * Copyright 2024 Telefonaktiebolaget LM Ericsson
+ * Copyright 2026 Telefonaktiebolaget LM Ericsson
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,6 +28,19 @@ public class TestUnitConverter
         assertThat(UnitConverter.toBytes("8796093022207M")).isEqualTo(Long.MAX_VALUE - 1048575);
         assertThat(UnitConverter.toBytes("8589934591g")).isEqualTo(Long.MAX_VALUE - 1073741823);
         assertThat(UnitConverter.toBytes(Long.toString(Long.MAX_VALUE))).isEqualTo(Long.MAX_VALUE);
+    }
+
+    @Test
+    public void testAllSuffixesInBothCases()
+    {
+        assertThat(UnitConverter.toBytes("1k")).isEqualTo(1024L);
+        assertThat(UnitConverter.toBytes("1K")).isEqualTo(1024L);
+        assertThat(UnitConverter.toBytes("1m")).isEqualTo(1024L * 1024L);
+        assertThat(UnitConverter.toBytes("1M")).isEqualTo(1024L * 1024L);
+        assertThat(UnitConverter.toBytes("1g")).isEqualTo(1024L * 1024L * 1024L);
+        assertThat(UnitConverter.toBytes("1G")).isEqualTo(1024L * 1024L * 1024L);
+        assertThat(UnitConverter.toBytes("1024")).isEqualTo(1024L);
+        assertThat(UnitConverter.toBytes("0G")).isZero();
     }
 
     @Test
