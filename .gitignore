@@ -4,7 +4,6 @@ META-INF/
 !**/src/main/resources/META-INF/**
 !**/src/test/resources/META-INF/
 !**/src/test/resources/META-INF/**
-OSGI-INF/
 build.properties
 pom.xml.versionsBackup
 dependency-reduced-pom.xml
@@ -24,3 +23,5 @@ ci-artifacts/
 application/statistics/
 statistics/
 .python-version
+# Jolokia agent copied by Maven into the docker build context
+cassandra-test-image/src/main/docker/jolokia-jvm-agent-*.jar

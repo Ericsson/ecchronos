@@ -125,7 +125,9 @@ keyspaces:
         alarm:
           warn: 8d
           error: 10d
-        repair_type: vnode      # vnode | parallel_vnode | incremental
+        repair_type: vnode      # vnode | parallel_vnode | incremental | primary_range | all_replicated_ranges
+        datacenters: [dc2]      # Optional, all_replicated_ranges only: datacenters to repair besides the node's own
+        random_datacenters: 1   # Optional, all_replicated_ranges only: instead of datacenters, a random number of them
         size_target: 100m       # Optional: enables sub-range repair
 ```
 

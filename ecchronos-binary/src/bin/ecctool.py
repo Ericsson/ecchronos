@@ -35,7 +35,10 @@ except ImportError:
     sys.path.append(LIB_DIR)
     from ecchronoslib import rest, table_printer
 from ecchronoslib.metrics_filter import filter_metrics_text
+from ecchronoslib import argparse_types, config_options
 from ecchronoslib.argparse_types import comma_separated_ints, parse_duration_ms
+from ecchronoslib.common_args import ARG_OUTPUT_JSON, ARG_TIMEOUT, ARG_URL, add_common_arg
+from ecchronoslib.logging_level import add_logging_level_subcommands, get_logging_level, set_logging_level
 from ecchronoslib.rejections import rejections
 from ecchronoslib.version import get_client_version, get_client_commit
 
@@ -106,12 +109,6 @@ ARG_NODE_ID = {
     "type": str,
     "help": "only matching node id",
 }
-ARG_OUTPUT_JSON = {
-    "flags": ["-o", "--output"],
-    "type": str,
-    "help": "output formats: json (defaults to no format)",
-    "default": "",
-}
 ARG_OUTPUT_JSON_TABLE = {
     "flags": ["-o", "--output"],
     "type": str,
@@ -123,8 +120,21 @@ ARG_PIDFILE_WRITE = {"flags": ["-p", "--pidfile"], "type": str, "help": "file fo
 ARG_REPAIR_TYPE = {
     "flags": ["-r", "--repair_type"],
     "type": str,
-    "help": "type of repair (accepted values: vnode, parallel_vnode and incremental)",
+    "help": "type of repair (accepted values: vnode, parallel_vnode, incremental, primary_range and "
+    "all_replicated_ranges)",
     "required": False,
+}
+ARG_DATACENTERS = {
+    "flags": ["--datacenters"],
+    "type": argparse_types.comma_separated_strings,
+    "help": "comma separated datacenters to repair instead of the configured ones (repair type "
+    "all_replicated_ranges only, the local datacenter is always repaired)",
+}
+ARG_RANDOM_DATACENTERS = {
+    "flags": ["--random_datacenters"],
+    "type": argparse_types.non_negative_int,
+    "help": "number of random datacenters to repair instead of the configured datacenters (repair type "
+    "all_replicated_ranges only, the local datacenter is always repaired)",
 }
 ARG_RUN_ALL = {
     "flags": ["-a", "--all"],
@@ -160,18 +170,6 @@ ARG_YES = {
     "required": False,
 }
 ARG_TABLE = {"flags": ["-t", "--table"], "type": str, "help": "table"}
-ARG_URL = {
-    "flags": ["-u", "--url"],
-    "type": str,
-    "help": "ecchronos host URL (format: http://<host>:<port>)",
-    "default": None,
-}
-ARG_TIMEOUT = {
-    "flags": ["-T", "--timeout"],
-    "type": float,
-    "help": "request timeout in seconds (default: 30, or set ECCTOOL_TIMEOUT_SECONDS)",
-    "default": None,
-}
 
 
 def get_parser():
@@ -182,6 +180,7 @@ def get_parser():
     sub_parsers = parser.add_subparsers(dest="subcommand", help="")
 
     add_config_subcommand(sub_parsers)
+    add_logging_level_subcommands(sub_parsers)
     add_metrics_subcommand(sub_parsers)
     add_rejections_subcommand(sub_parsers)
     add_repair_info_subcommand(sub_parsers)
@@ -211,6 +210,11 @@ def add_config_subcommand(sub_parsers):
     parser_config.add_argument("--session-window", type=str, help="session window duration (e.g. 5m, 30s, 300000)")
     parser_config.add_argument("--cooldown", type=str, help="cooldown duration (e.g. 5m, 30s, 300000)")
     parser_config.add_argument("--locks-per-resource", type=int, help="locks per resource")
+    parser_config.add_argument(
+        "--single-session-locks-per-datacenter",
+        type=int,
+        help="locks per datacenter of primary_range and all_replicated_ranges repairs (>= 1)",
+    )
     parser_config.add_argument(
         "--max-concurrency",
         type=int,
@@ -250,18 +254,7 @@ def _on_off_to_bool(value):
 
 def config(arguments):
     request = rest.ConfigRequest(base_url=arguments.url, timeout=arguments.timeout)
-    has_updates = (
-        arguments.session_window is not None
-        or arguments.cooldown is not None
-        or arguments.locks_per_resource is not None
-        or arguments.max_concurrency is not None
-        or arguments.max_wait_time is not None
-        or arguments.hung_repair_recovery is not None
-        or arguments.hung_repair_threshold is not None
-        or arguments.hung_repair_bypass_coordinator is not None
-        or arguments.hung_repair_force is not None
-    )
-    if has_updates:
+    if config_options.has_updates(arguments):
         session_window_ms = parse_duration_ms(arguments.session_window) if arguments.session_window else None
         cooldown_ms = parse_duration_ms(arguments.cooldown) if arguments.cooldown else None
         hung_repair_stall_threshold_ms = (
@@ -271,6 +264,7 @@ def config(arguments):
             session_window_ms=session_window_ms,
             cooldown_ms=cooldown_ms,
             locks_per_resource=arguments.locks_per_resource,
+            single_session_locks_per_datacenter=arguments.single_session_locks_per_datacenter,
             max_concurrency=arguments.max_concurrency,
             max_wait_time_minutes=arguments.max_wait_time,
             hung_repair_recovery_enabled=_on_off_to_bool(arguments.hung_repair_recovery),
@@ -343,6 +337,8 @@ def add_run_repair_subcommand(sub_parsers):
     add_common_arg(parser_run_repair, ARG_TIMEOUT)
     add_common_arg(parser_run_repair, ARG_OUTPUT_JSON_TABLE)
     add_common_arg(parser_run_repair, ARG_REPAIR_TYPE)
+    add_common_arg(parser_run_repair, ARG_DATACENTERS)
+    add_common_arg(parser_run_repair, ARG_RANDOM_DATACENTERS)
     add_common_arg(parser_run_repair, ARG_FORCE_TWCS)
     add_common_arg(parser_run_repair, ARG_FORCE_DISABLED)
     add_common_arg(parser_run_repair, ARG_RUN_ALL)
@@ -456,14 +452,6 @@ def add_metrics_subcommand(sub_parsers):
     )
     add_common_arg(parser_metrics, ARG_URL)
     add_common_arg(parser_metrics, ARG_TIMEOUT)
-
-
-def add_common_arg(parser, arg_config, required=None):
-    """Helper function to add common arguments to parsers."""
-    kwargs = {k: v for k, v in arg_config.items() if k != "flags"}
-    if required is not None:
-        kwargs["required"] = required
-    parser.add_argument(*arg_config["flags"], **kwargs)
 
 
 def add_rejections_subcommand(sub_parsers):
@@ -712,6 +700,9 @@ def run_repair(arguments):
     if not (arguments.node or arguments.all) or (arguments.node and arguments.all):
         print("--node or --all must be specified, but not both.")
         sys.exit(1)
+    if error := argparse_types.datacenter_options_error(arguments):
+        print(error)
+        sys.exit(1)
     result = request.post(
         node_id=arguments.node,
         keyspace=arguments.keyspace,
@@ -720,6 +711,8 @@ def run_repair(arguments):
         allnodes=arguments.all,
         force_repair_twcs=arguments.forceRepairTWCS,
         force_repair_disabled=arguments.forceRepairDisabled,
+        datacenters=arguments.datacenters,
+        random_datacenters=arguments.random_datacenters,
     )
     if result.is_successful():
         table_printer.print_repairs(result.data, columns=arguments.columns, output=arguments.output)
@@ -943,6 +936,7 @@ def _with_status(handler):
 # first; start/stop/status are handled directly.
 SUBCOMMANDS = {
     "config": _with_status(config),
+    "get-logging-level": _with_status(get_logging_level),
     "metrics": _with_status(metrics),
     "rejections": _with_status(rejections),
     "repair-info": _with_status(repair_info),
@@ -951,6 +945,7 @@ SUBCOMMANDS = {
     "run-repair": _with_status(run_repair),
     "running-job": _with_status(running_job),
     "schedules": _with_status(schedules),
+    "set-logging-level": _with_status(set_logging_level),
     "start": start,
     "state": _with_status(state),
     "status": lambda arguments: status(arguments, print_running=True),

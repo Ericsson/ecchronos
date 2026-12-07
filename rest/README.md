@@ -56,7 +56,7 @@ Default `duration` is the table's `gc_grace_seconds`.
 | `GET` | `/repair-management/repairs/{nodeID}` | Repairs for a specific node |
 | `POST` | `/repair-management/repairs` | Schedule a new on-demand repair |
 
-**POST parameters:** `keyspace`, `table`, `nodeID`, `repairType` (`VNODE`, `INCREMENTAL`), `all` (boolean), `forceRepairTWCS`, `forceRepairDisabled`
+**POST parameters:** `keyspace`, `table`, `nodeID`, `repairType` (`VNODE`, `INCREMENTAL`), `all` (boolean), `forceRepairTWCS`, `forceRepairDisabled`, `dataCenters` (comma separated) or `randomDataCenters` (only with `repairType=ALL_REPLICATED_RANGES`)
 
 ---
 

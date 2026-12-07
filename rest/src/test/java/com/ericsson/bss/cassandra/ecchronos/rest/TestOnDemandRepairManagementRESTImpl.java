@@ -16,6 +16,7 @@ package com.ericsson.bss.cassandra.ecchronos.rest;
 
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.connection.DistributedNativeConnectionProvider;
+import com.ericsson.bss.cassandra.ecchronos.core.repair.config.DataCenterSelection;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.OnDemandRepairJobView;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.OnDemandRepairScheduler;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.types.OnDemandRepair;
@@ -45,6 +46,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -238,10 +240,10 @@ public class TestOnDemandRepairManagementRESTImpl
                 RepairType.VNODE);
         List<OnDemandRepair> localExpectedResponse = Collections.singletonList(new OnDemandRepair(localRepairJobView));
 
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference, RepairType.VNODE, mockNodeId1)).thenReturn(localRepairJobView);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference, RepairType.VNODE, mockNodeId1, DataCenterSelection.none())).thenReturn(localRepairJobView);
         when(myReplicatedTableProvider.accept(mockNode1, "ks")).thenReturn(true);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference, false)).thenReturn(true);
-        ResponseEntity<List<OnDemandRepair>> response = OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb", RepairType.VNODE, false, false, false);
+        ResponseEntity<List<OnDemandRepair>> response = OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb", RepairType.VNODE, false, false, false, null, null);
 
         assertThat(response.getBody()).isEqualTo(localExpectedResponse);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -252,7 +254,7 @@ public class TestOnDemandRepairManagementRESTImpl
 
         when(myOnDemandRepairScheduler.scheduleClusterWideJob(tableReference, RepairType.VNODE)).thenReturn(
                 Collections.singletonList(repairJobView));
-        response = OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb", RepairType.VNODE, false, false, false);
+        response = OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb", RepairType.VNODE, false, false, false, null, null);
 
         assertThat(response.getBody()).isEqualTo(expectedResponse);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -261,7 +263,7 @@ public class TestOnDemandRepairManagementRESTImpl
     public void testRunRepairOnInvalidNode()
     {
         UUID hostId = UUID.randomUUID();
-        OnDemandRest.runRepair(hostId.toString(), "ks", "tb", RepairType.VNODE, false, false, false);
+        OnDemandRest.runRepair(hostId.toString(), "ks", "tb", RepairType.VNODE, false, false, false, null, null);
     }
     @Test
     public void testRunRepairIncremental() throws EcChronosException
@@ -274,10 +276,10 @@ public class TestOnDemandRepairManagementRESTImpl
                 RepairType.INCREMENTAL);
         List<OnDemandRepair> localExpectedResponse = Collections.singletonList(new OnDemandRepair(localRepairJobView));
 
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference, RepairType.INCREMENTAL, mockNodeId1)).thenReturn(localRepairJobView);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference, RepairType.INCREMENTAL, mockNodeId1, DataCenterSelection.none())).thenReturn(localRepairJobView);
         when(myReplicatedTableProvider.accept(mockNode1, "ks")).thenReturn(true);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference, false)).thenReturn(true);
-        ResponseEntity<List<OnDemandRepair>> response = OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb", RepairType.INCREMENTAL, false, false, false);
+        ResponseEntity<List<OnDemandRepair>> response = OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb", RepairType.INCREMENTAL, false, false, false, null, null);
 
         assertThat(response.getBody()).isEqualTo(localExpectedResponse);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -288,7 +290,7 @@ public class TestOnDemandRepairManagementRESTImpl
 
         when(myOnDemandRepairScheduler.scheduleClusterWideJob(tableReference, RepairType.INCREMENTAL)).thenReturn(
                 Collections.singletonList(repairJobView));
-        response = OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb", RepairType.INCREMENTAL, false, false, false);
+        response = OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb", RepairType.INCREMENTAL, false, false, false, null, null);
 
         assertThat(response.getBody()).isEqualTo(expectedResponse);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -320,14 +322,14 @@ public class TestOnDemandRepairManagementRESTImpl
         expectedResponse.add(new OnDemandRepair(repairJobView2));
         expectedResponse.add(new OnDemandRepair(repairJobView3));
 
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference1, RepairType.VNODE, mockNodeId1)).thenReturn(repairJobView1);
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference2, RepairType.VNODE, mockNodeId1)).thenReturn(repairJobView2);
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference3, RepairType.VNODE, mockNodeId1)).thenReturn(repairJobView3);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference1, RepairType.VNODE, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView1);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference2, RepairType.VNODE, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView2);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference3, RepairType.VNODE, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView3);
         when(myReplicatedTableProvider.accept(mockNode1, "ks")).thenReturn(true);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference1, false)).thenReturn(true);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference2, false)).thenReturn(true);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference3, false)).thenReturn(true);
-        ResponseEntity<List<OnDemandRepair>> response = OnDemandRest.runRepair(mockNodeId1.toString(), "ks", null, null, false, false, false);
+        ResponseEntity<List<OnDemandRepair>> response = OnDemandRest.runRepair(mockNodeId1.toString(), "ks", null, null, false, false, false, null, null);
 
         assertThat(response.getBody()).containsAll(expectedResponse);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -359,15 +361,15 @@ public class TestOnDemandRepairManagementRESTImpl
         expectedResponse.add(new OnDemandRepair(repairJobView2));
         expectedResponse.add(new OnDemandRepair(repairJobView3));
 
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference1, RepairType.INCREMENTAL, mockNodeId1)).thenReturn(repairJobView1);
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference2, RepairType.INCREMENTAL, mockNodeId1)).thenReturn(repairJobView2);
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference3, RepairType.INCREMENTAL, mockNodeId1)).thenReturn(repairJobView3);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference1, RepairType.INCREMENTAL, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView1);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference2, RepairType.INCREMENTAL, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView2);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference3, RepairType.INCREMENTAL, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView3);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference1, false)).thenReturn(true);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference2, false)).thenReturn(true);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference3, false)).thenReturn(true);
         when(myReplicatedTableProvider.accept(mockNode1, "ks")).thenReturn(true);
         ResponseEntity<List<OnDemandRepair>> response = OnDemandRest.runRepair(mockNodeId1.toString(), "ks", null,
-                RepairType.INCREMENTAL, false, false, false);
+                RepairType.INCREMENTAL, false, false, false, null, null);
 
         assertThat(response.getBody()).containsAll(expectedResponse);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -409,11 +411,11 @@ public class TestOnDemandRepairManagementRESTImpl
         expectedResponse.add(new OnDemandRepair(repairJobView4));
         expectedResponse.add(new OnDemandRepair(repairJobView5));
 
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference1, RepairType.VNODE, mockNodeId1)).thenReturn(repairJobView1);
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference2, RepairType.VNODE, mockNodeId1)).thenReturn(repairJobView2);
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference3, RepairType.VNODE, mockNodeId1)).thenReturn(repairJobView3);
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference4, RepairType.VNODE, mockNodeId1)).thenReturn(repairJobView4);
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference5, RepairType.VNODE, mockNodeId1)).thenReturn(repairJobView5);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference1, RepairType.VNODE, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView1);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference2, RepairType.VNODE, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView2);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference3, RepairType.VNODE, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView3);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference4, RepairType.VNODE, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView4);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference5, RepairType.VNODE, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView5);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference1, false)).thenReturn(true);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference2, false)).thenReturn(true);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference3, false)).thenReturn(true);
@@ -423,7 +425,7 @@ public class TestOnDemandRepairManagementRESTImpl
         when(myReplicatedTableProvider.accept(mockNode1, "keyspace2")).thenReturn(true);
         when(myReplicatedTableProvider.accept(mockNode1, "keyspace3")).thenReturn(true);
         ResponseEntity<List<OnDemandRepair>> response = OnDemandRest.runRepair(mockNodeId1.toString(), null,
-                null, null, false, false, false);
+                null, null, false, false, false, null, null);
 
         assertThat(response.getBody()).containsAll(expectedResponse);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -464,11 +466,11 @@ public class TestOnDemandRepairManagementRESTImpl
         expectedResponse.add(new OnDemandRepair(repairJobView4));
         expectedResponse.add(new OnDemandRepair(repairJobView5));
 
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference1, RepairType.INCREMENTAL, mockNodeId1)).thenReturn(repairJobView1);
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference2, RepairType.INCREMENTAL, mockNodeId1)).thenReturn(repairJobView2);
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference3, RepairType.INCREMENTAL, mockNodeId1)).thenReturn(repairJobView3);
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference4, RepairType.INCREMENTAL, mockNodeId1)).thenReturn(repairJobView4);
-        when(myOnDemandRepairScheduler.scheduleJob(tableReference5, RepairType.INCREMENTAL, mockNodeId1)).thenReturn(repairJobView5);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference1, RepairType.INCREMENTAL, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView1);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference2, RepairType.INCREMENTAL, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView2);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference3, RepairType.INCREMENTAL, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView3);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference4, RepairType.INCREMENTAL, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView4);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference5, RepairType.INCREMENTAL, mockNodeId1, DataCenterSelection.none())).thenReturn(repairJobView5);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference1, false)).thenReturn(true);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference2, false)).thenReturn(true);
         when(myOnDemandRepairScheduler.checkTableEnabled(tableReference3, false)).thenReturn(true);
@@ -478,7 +480,7 @@ public class TestOnDemandRepairManagementRESTImpl
         when(myReplicatedTableProvider.accept(mockNode1, "keyspace2")).thenReturn(true);
         when(myReplicatedTableProvider.accept(mockNode1, "keyspace3")).thenReturn(true);
         ResponseEntity<List<OnDemandRepair>> response = OnDemandRest.runRepair(mockNodeId1.toString(), null, null,
-                RepairType.INCREMENTAL, false, false, false);
+                RepairType.INCREMENTAL, false, false, false, null, null);
 
         assertThat(response.getBody()).containsAll(expectedResponse);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -497,13 +499,83 @@ public class TestOnDemandRepairManagementRESTImpl
         ResponseEntity<List<OnDemandRepair>> response = null;
         try
         {
-            response = OnDemandRest.runRepair(mockNodeId1.toString(), null, "table1", RepairType.VNODE, false, false, false);
+            response = OnDemandRest.runRepair(mockNodeId1.toString(), null, "table1", RepairType.VNODE, false, false, false, null, null);
         }
         catch (ResponseStatusException e)
         {
             assertThat(e.getStatusCode().value()).isEqualTo(BAD_REQUEST.value());
         }
         assertThat(response).isNull();
+    }
+
+    @Test
+    public void testRunRepairPassesDataCentersToTheScheduler() throws EcChronosException
+    {
+        TableReference tableReference = mockTableReference("ks", "tb");
+        OnDemandRepairJobView view = mockOnDemandRepairJobView(UUID.randomUUID(), mockNodeId1, tableReference, 1234L,
+                RepairType.ALL_REPLICATED_RANGES);
+        DataCenterSelection selection = DataCenterSelection.of(List.of("dc2", "dc3"), null);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference, RepairType.ALL_REPLICATED_RANGES, mockNodeId1,
+                selection)).thenReturn(view);
+        when(myReplicatedTableProvider.accept(mockNode1, "ks")).thenReturn(true);
+        when(myOnDemandRepairScheduler.checkTableEnabled(tableReference, false)).thenReturn(true);
+
+        ResponseEntity<List<OnDemandRepair>> response = OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb",
+                RepairType.ALL_REPLICATED_RANGES, false, false, false, List.of("dc2", "dc3"), null);
+
+        assertThat(response.getBody()).containsExactly(new OnDemandRepair(view));
+    }
+
+    @Test
+    public void testRunRepairPassesRandomDataCentersToTheScheduler() throws EcChronosException
+    {
+        TableReference tableReference = mockTableReference("ks", "tb");
+        OnDemandRepairJobView view = mockOnDemandRepairJobView(UUID.randomUUID(), mockNodeId1, tableReference, 1234L,
+                RepairType.ALL_REPLICATED_RANGES);
+        when(myOnDemandRepairScheduler.scheduleJob(tableReference, RepairType.ALL_REPLICATED_RANGES, mockNodeId1,
+                DataCenterSelection.of(null, 2))).thenReturn(view);
+        when(myReplicatedTableProvider.accept(mockNode1, "ks")).thenReturn(true);
+        when(myOnDemandRepairScheduler.checkTableEnabled(tableReference, false)).thenReturn(true);
+
+        ResponseEntity<List<OnDemandRepair>> response = OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb",
+                RepairType.ALL_REPLICATED_RANGES, false, false, false, null, 2);
+
+        assertThat(response.getBody()).containsExactly(new OnDemandRepair(view));
+    }
+
+    @Test
+    public void testRunRepairRejectsDataCentersForOtherRepairTypes()
+    {
+        for (RepairType type : new RepairType[] {null, RepairType.VNODE, RepairType.PRIMARY_RANGE})
+        {
+            assertBadRequest(() -> OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb", type, false, false,
+                    false, List.of("dc2"), null));
+            assertBadRequest(() -> OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb", type, false, false,
+                    false, null, 1));
+        }
+    }
+
+    @Test
+    public void testRunRepairRejectsDataCentersAndRandomDataCentersTogether()
+    {
+        assertBadRequest(() -> OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb",
+                RepairType.ALL_REPLICATED_RANGES, false, false, false, List.of("dc2"), 1));
+    }
+
+    @Test
+    public void testRunRepairRejectsInvalidDataCenters()
+    {
+        assertBadRequest(() -> OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb",
+                RepairType.ALL_REPLICATED_RANGES, false, false, false, null, -1));
+        assertBadRequest(() -> OnDemandRest.runRepair(mockNodeId1.toString(), "ks", "tb",
+                RepairType.ALL_REPLICATED_RANGES, false, false, false, List.of(" "), null));
+    }
+
+    private void assertBadRequest(final Runnable request)
+    {
+        assertThatThrownBy(request::run)
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(BAD_REQUEST.value()));
     }
 
     public TableReference mockTableReference(String keyspace, String table)

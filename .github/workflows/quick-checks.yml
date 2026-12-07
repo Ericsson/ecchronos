@@ -1,0 +1,144 @@
+name: Quick checks
+
+# Fast feedback for pushes to non-master branches: Python unit tests, the style check and the Java unit tests on
+# JDK 17. The full test suite (actions.yml) runs on pull requests and on pushes to master.
+#
+# This workflow also runs on pushes to branches that have an open PR, next to the full pull_request run. The jobs are
+# cheap compared to the integration matrix, and their names differ from the jobs in actions.yml (all start with
+# "Quick:"), so they never satisfy or block a required status check.
+#
+# Keep the steps in sync with the corresponding jobs in actions.yml.
+
+on:
+  push:
+    branches-ignore: [master]
+    paths-ignore:
+      - '**.md'
+
+env:
+  MAVEN_OPTS: -Dmaven.wagon.http.retryHandler.class=standard -Dmaven.wagon.http.retryHandler.count=3 -Dhttp.keepAlive=false -Dmaven.wagon.http.pool=false -Dmaven.wagon.httpconnectionManager.ttlSeconds=120
+
+permissions: read-all
+
+# One run per branch at a time; a newer push cancels the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-unit-tests:
+    # --noconftest is required: conftest.py imports global_variables.py, which needs the cluster test environment.
+    name: "Quick: Python unit tests"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+
+      - name: Install black
+        run: python -m pip install black==24.10.0
+
+      - name: Run black in the check mode
+        run: black --check --verbose --line-length 120 ./ecchronos-binary/src
+
+      - name: Install pytest
+        run: python -m pip install pytest==9.2.0
+
+      - name: Run the cluster-free ecctool unit tests
+        working-directory: ecchronos-binary
+        run: python -m pytest --noconftest -p no:cacheprovider -v src/test/bin/test_ecctool_*.py src/test/bin/test_rest_timeout.py src/test/bin/test_primary_range_repair_lib.py
+
+  style-check:
+    name: "Quick: Style check - Java 17"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Restore only. The cache is saved by the warm-maven-cache job in actions.yml; branches can restore the caches
+      # saved on master. Not saving here keeps short-lived branch caches from filling the repository cache quota.
+      - name: Restore local Maven repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: build-${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            build-${{ runner.os }}-maven-
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 17
+          distribution: 'temurin'
+
+      - name: install dependencies
+        run: mvn install -Pbuild-cassandra-test-jar -DskipTests=true
+
+      - name: Set memory limits
+        run: echo "MAVEN_OPTS=$MAVEN_OPTS -Xmx1g" >> $GITHUB_ENV
+
+      - run: mvn test-compile com.mycila:license-maven-plugin:check pmd:pmd pmd:cpd pmd:check pmd:cpd-check javadoc:jar -Djava.version=17 -Dnet.bytebuddy.experimental=true -B
+
+  unit-tests:
+    # Docker Compose and the Cassandra heap limits are needed: cassandra-test-image's TestCassandraCluster starts
+    # the 4-node compose cluster during "mvn test".
+    name: "Quick: Unit tests - Java 17"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Restore only; see the style-check job.
+      - name: Restore local Maven repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: build-${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            build-${{ runner.os }}-maven-
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 17
+          distribution: 'temurin'
+
+      - name: install dependencies
+        run: mvn install -Pbuild-cassandra-test-jar -DskipTests=true
+
+      # MAX_HEAP_SIZE/HEAP_NEWSIZE are read by docker-compose.yml; the default (3G per node) is too much for the runner.
+      - name: Set memory limits
+        run: |
+          echo "MAX_HEAP_SIZE=1536M" >> $GITHUB_ENV
+          echo "HEAP_NEWSIZE=200M" >> $GITHUB_ENV
+          echo "MAVEN_OPTS=$MAVEN_OPTS -Xmx1g" >> $GITHUB_ENV
+
+      # Testcontainers' DockerComposeContainer runs the standalone "docker-compose" binary, which the runner image
+      # does not provide (it only has the "docker compose" plugin).
+      - name: Set up Docker Compose
+        uses: KengoTODA/actions-setup-docker-compose@b09fb2b902df45b91982bc46858188f2a714ee5f # v1.2.11
+        with:
+          version: '2.31.0'
+
+      - run: mvn test jacoco:report -Djava.version=17 -B
+        id: tests
+
+      - name: Diagnose OOM kills
+        if: ${{ failure() && steps.tests.conclusion == 'failure' }}
+        run: |
+          free -m
+          sudo dmesg | grep -i -E "killed process|out of memory" || echo "No OOM kills found in dmesg"
+          docker ps -a --format '{{.Names}}\t{{.Status}}' || true
+          docker inspect --format '{{.Name}} OOMKilled={{.State.OOMKilled}} ExitCode={{.State.ExitCode}}' $(docker ps -aq) 2>/dev/null || true
+
+      - name: Upload artifacts
+        if: ${{ failure() && steps.tests.conclusion == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Quick unit tests - Java 17-surefire-reports
+          path: ./**/target/surefire-reports/
+          if-no-files-found: 'ignore'

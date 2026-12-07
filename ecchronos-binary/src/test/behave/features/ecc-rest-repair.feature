@@ -13,6 +13,51 @@ Feature: API for repairs
     When I send a POST request
     Then the response is bad request
 
+  Scenario: Run all_replicated_ranges repair for table test.table1 with datacenters
+    Given I have a json schema repairs
+    And I use the url localhost:8080/repair-management/repairs?keyspace=test&table=table1&all=true&repairType=ALL_REPLICATED_RANGES&dataCenters=datacenter2
+    When I send a POST request
+    Then the response is successful
+    And the response matches the json schema repairs
+
+  Scenario: Run all_replicated_ranges repair for table test.table1 with several datacenters
+    Given I have a json schema repairs
+    And I use the url localhost:8080/repair-management/repairs?keyspace=test&table=table1&all=true&repairType=ALL_REPLICATED_RANGES&dataCenters=datacenter1,datacenter2
+    When I send a POST request
+    Then the response is successful
+    And the response matches the json schema repairs
+
+  Scenario: Run all_replicated_ranges repair for table test.table1 with random datacenters
+    Given I have a json schema repairs
+    And I use the url localhost:8080/repair-management/repairs?keyspace=test&table=table1&all=true&repairType=ALL_REPLICATED_RANGES&randomDataCenters=0
+    When I send a POST request
+    Then the response is successful
+    And the response matches the json schema repairs
+
+  Scenario: Run vnode repair for table test.table1 with datacenters
+    Given I have a json schema repairs
+    And I use the url localhost:8080/repair-management/repairs?keyspace=test&table=table1&all=true&repairType=VNODE&dataCenters=datacenter2
+    When I send a POST request
+    Then the response is bad request
+
+  Scenario: Run repair for table test.table1 with datacenters and no repair type
+    Given I have a json schema repairs
+    And I use the url localhost:8080/repair-management/repairs?keyspace=test&table=table1&all=true&randomDataCenters=1
+    When I send a POST request
+    Then the response is bad request
+
+  Scenario: Run all_replicated_ranges repair for table test.table1 with datacenters and random datacenters
+    Given I have a json schema repairs
+    And I use the url localhost:8080/repair-management/repairs?keyspace=test&table=table1&all=true&repairType=ALL_REPLICATED_RANGES&dataCenters=datacenter2&randomDataCenters=1
+    When I send a POST request
+    Then the response is bad request
+
+  Scenario: Run all_replicated_ranges repair for table test.table1 with a negative number of random datacenters
+    Given I have a json schema repairs
+    And I use the url localhost:8080/repair-management/repairs?keyspace=test&table=table1&all=true&repairType=ALL_REPLICATED_RANGES&randomDataCenters=-1
+    When I send a POST request
+    Then the response is bad request
+
   Scenario: Get repair status for all repairs
     Given I have a json schema repairs
     And I use the url localhost:8080/repair-management/repairs

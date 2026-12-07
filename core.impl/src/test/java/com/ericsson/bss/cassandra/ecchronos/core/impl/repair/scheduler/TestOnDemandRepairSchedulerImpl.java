@@ -26,6 +26,8 @@ import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OngoingJob;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.VnodeOnDemandRepairJob;
 import com.ericsson.bss.cassandra.ecchronos.core.jmx.DistributedJmxProxyFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
+import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OnDemandRepairJob;
+import com.ericsson.bss.cassandra.ecchronos.core.repair.config.DataCenterSelection;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.OnDemandRepairJobView;
 
@@ -43,6 +45,7 @@ import java.util.HashMap;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
@@ -56,6 +59,7 @@ import java.util.UUID;
 
 import static com.ericsson.bss.cassandra.ecchronos.core.impl.table.MockTableReferenceFactory.tableReference;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 import static org.mockito.internal.verification.VerificationModeFactory.times;
 
@@ -278,6 +282,58 @@ public class TestOnDemandRepairSchedulerImpl
 
         verifyNoMoreInteractions(ignoreStubs(myTableRepairMetrics));
         verifyNoMoreInteractions(scheduleManager);
+    }
+
+    @Test
+    public void testScheduleAllReplicatedRangesRepairWithDataCenters() throws EcChronosException
+    {
+        OnDemandRepairSchedulerImpl repairScheduler = dormantPollerOnDemandRepairSchedulerImplBuilder().build();
+        when(metadata.getKeyspace(TABLE_REFERENCE.getKeyspace())).thenReturn(Optional.of(myKeyspaceMetadata));
+        when(myKeyspaceMetadata.getTable(TABLE_REFERENCE.getTable())).thenReturn(Optional.of(myTableMetadata));
+        DriverNode replica = mock(DriverNode.class);
+        when(replica.getDatacenter()).thenReturn("dc1");
+        when(myNode.getDatacenter()).thenReturn("dc1");
+        when(replicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(replica));
+
+        repairScheduler.scheduleJob(TABLE_REFERENCE, RepairType.ALL_REPLICATED_RANGES, myNode.getHostId(),
+                DataCenterSelection.of(List.of("dc2", "dc1"), null));
+
+        ArgumentCaptor<OnDemandRepairJob> job = ArgumentCaptor.forClass(OnDemandRepairJob.class);
+        verify(scheduleManager).schedule(eq(myNode.getHostId()), job.capture());
+        assertThat(job.getValue().getRepairConfiguration().getDataCenters()).containsExactly("dc1", "dc2");
+        repairScheduler.close();
+    }
+
+    @Test
+    public void testScheduleRepairWithoutDataCentersUsesTheConfiguredOnes() throws EcChronosException
+    {
+        OnDemandRepairSchedulerImpl repairScheduler = dormantPollerOnDemandRepairSchedulerImplBuilder().build();
+        when(metadata.getKeyspace(TABLE_REFERENCE.getKeyspace())).thenReturn(Optional.of(myKeyspaceMetadata));
+        when(myKeyspaceMetadata.getTable(TABLE_REFERENCE.getTable())).thenReturn(Optional.of(myTableMetadata));
+        when(replicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(mock(DriverNode.class)));
+
+        repairScheduler.scheduleJob(TABLE_REFERENCE, RepairType.ALL_REPLICATED_RANGES, myNode.getHostId());
+
+        ArgumentCaptor<OnDemandRepairJob> job = ArgumentCaptor.forClass(OnDemandRepairJob.class);
+        verify(scheduleManager).schedule(eq(myNode.getHostId()), job.capture());
+        assertThat(job.getValue().getRepairConfiguration().getDataCenters()).isEmpty();
+        assertThat(job.getValue().getRepairConfiguration().getRandomDataCenters()).isEmpty();
+        repairScheduler.close();
+    }
+
+    @Test
+    public void testScheduleRepairOfOtherTypeWithDataCentersIsRejected() throws EcChronosException
+    {
+        OnDemandRepairSchedulerImpl repairScheduler = dormantPollerOnDemandRepairSchedulerImplBuilder().build();
+        when(metadata.getKeyspace(TABLE_REFERENCE.getKeyspace())).thenReturn(Optional.of(myKeyspaceMetadata));
+        when(myKeyspaceMetadata.getTable(TABLE_REFERENCE.getTable())).thenReturn(Optional.of(myTableMetadata));
+
+        assertThatThrownBy(() -> repairScheduler.scheduleJob(TABLE_REFERENCE, RepairType.VNODE,
+                myNode.getHostId(), DataCenterSelection.of(null, 1)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        verify(scheduleManager, never()).schedule(any(), any(ScheduledJob.class));
+        repairScheduler.close();
     }
 
     @Test (expected = EcChronosException.class)

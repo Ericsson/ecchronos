@@ -297,7 +297,8 @@ repair:
   ##
   ## This setting only applies to repair_type "vnode" and "parallel_vnode". Incremental repair always uses its own
   ## fixed locks: a single lock per table, so that two incremental repairs of the same table never run
-  ## concurrently, plus one lock per replica node. It is not affected by lock_type.
+  ## concurrently, plus one lock per replica node. Primary range and all replicated ranges repair also have their own
+  ## fixed locks: the same single lock per table plus one lock per datacenter. None of them is affected by lock_type.
   ##
   lock_type: vnode
   ##
@@ -307,6 +308,11 @@ repair:
   ##
   ## With the defaults where repairs triggers once every 7 days for each table a warning alarm would be raised
   ## if the table has not been properly repaired within one full day.
+  ##
+  ## The alarms apply to all repair types except incremental, which has its own alarm for repairs that do not
+  ## progress. For primary_range and all_replicated_ranges the alarms are raised for the node and table with the
+  ## source PRIMARY_RANGE_ELAPSED and ALL_REPLICATED_RANGES_ELAPSED, so they are separate from the alarms of vnode repair
+  ## of the same table, and from each other.
   ##
   alarm:
     ##
@@ -413,12 +419,52 @@ repair:
     unit: MINUTES
   ##
   ## Specifies the default repair_type.
-  ## Possible values are: vnode, parallel_vnode, incremental
+  ## Possible values are: vnode, parallel_vnode, incremental, primary_range, all_replicated_ranges
   ## vnode = repair 1 vnode at a time (supports size_target to split the vnode further, in this case there will be 1 repair session per subrange)
   ## parallel_vnode = repair vnodes in parallel, this will combine vnodes into a single repair session per repair group
   ## incremental = repair vnodes incrementally (incremental repair)
+  ## primary_range = full repair of all the primary ranges of the node in one repair session, like 'nodetool repair -pr'.
+  ##                 Every managed node repairs its own primary ranges. size_target does not apply. Locks: a single lock per
+  ##                 table (shared with incremental repair) and a single lock per datacenter involved. It does not use
+  ##                 lock_type and is not coordinated with vnode repair. A table with no primary range repair in the
+  ##                 repair history (within history_lookback_intervals) is taken for a new table, and its first repair
+  ##                 waits for initial_delay, as for vnode repair. The warn and error alarms are raised when the last
+  ##                 primary range repair is older than the alarm times, and ceased when a repair has succeeded.
+  ## all_replicated_ranges = full repair of every range the node replicates in one repair session, with the replicas in
+  ##                 all datacenters, like 'nodetool repair' without -pr. Use it to repair a table from one ecChronos
+  ##                 instance: it is enough to run it on nodes that together replicate every range of the keyspace, for
+  ##                 example all nodes of a datacenter that holds replicas. A range that none of the nodes managed by this
+  ##                 instance replicates is not repaired, and a warning is logged for the keyspace. A range is repaired
+  ##                 once for every managed node that replicates it, so it costs up to replication factor times the work
+  ##                 of primary_range when it runs on all nodes. Same locks, history handling, initial_delay and alarms
+  ##                 as primary_range, kept apart from it (alarm source ALL_REPLICATED_RANGES_ELAPSED).
   ##
   repair_type: vnode
+  ##
+  ## The datacenters a repair of repair_type all_replicated_ranges involves. Without datacenters and
+  ## random_datacenters, a repair involves every datacenter the table is replicated to. The datacenter of the node that
+  ## runs the repair is always involved, so it does not have to be listed. Only the datacenters a repair involves are
+  ## locked, so a table that is replicated to many datacenters can be repaired in some of them at a time.
+  ## At most one of them can be set, and neither applies to the other repair types: Cassandra does not repair other
+  ## datacenters than the local one with primary_range.
+  ##
+  ## datacenters = the names of the datacenters to repair, besides the datacenter of the node. The names are case
+  ##               sensitive. A datacenter that the table is not replicated to is left out of the repair, and a warning
+  ##               is logged.
+  ## random_datacenters = the number of datacenters to repair, besides the datacenter of the node. They are selected at
+  ##               random, for each repair, among the datacenters the table is replicated to, without the datacenter of
+  ##               the node. 0 repairs the datacenter of the node only, and if the table is replicated to fewer
+  ##               datacenters than the number, all of them are repaired. Every datacenter is repaired in time, but not
+  ##               in every repair.
+  ##
+  ## Repairs that are run on demand use these settings, not the ones of a table in schedule.yml, unless the request
+  ## gives datacenters of its own (ecctool run-repair --datacenters or --random_datacenters, or the REST parameters
+  ## dataCenters and randomDataCenters), which replace both of these options for that repair. Those are kept in
+  ## memory only, so if ecChronos is restarted while the repair is running it continues with these settings.
+  ##
+  #datacenters:
+  #  - datacenter2
+  #random_datacenters: 1
   ##
   ## Retry of on-demand repair tasks that fail transiently (for example a JMX request failure to a node).
   ## A single on-demand repair task is retried, keeping its token range set, up to 'attempts' times with a
@@ -667,4 +713,21 @@ lock_factory:
     ## the cluster can handle the additional parallel repair load.
     ##
     locks_per_resource: 3
+    ##
+    ## The maximum number of parallel repairs allowed per datacenter for the repair types primary_range and
+    ## all_replicated_ranges, which take their own datacenter locks, not the ones of locks_per_resource. As for
+    ## locks_per_resource, it is the number of lock "slots" per DC that all ecChronos instances compete for, and all
+    ## instances managing the same cluster MUST use the same value.
+    ##
+    ## It only allows repairs of different tables to run in a datacenter at the same time: a table lock, with one
+    ## slot, is also taken, so two repairs of one table never run together, not even with a higher value. A repair
+    ## takes the slot of every datacenter it involves, so a repair of all datacenters uses one slot in each of them.
+    ##
+    ## Default: 1, which is one single session repair per DC at a time. Each of them repairs a whole node in one
+    ## session, so increase it with care and monitor compaction throughput, read latencies and pending compactions.
+    ##
+    ## It can be changed at runtime with 'ecctool config --single-session-locks-per-datacenter', for this instance only
+    ## and until it is restarted, like locks_per_resource.
+    ##
+    #single_session_locks_per_datacenter: 1
 

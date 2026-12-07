@@ -38,6 +38,7 @@ class EcchronosConfig:
         debug_logging=False,
         repair_type=None,
         schedule_keyspaces=None,
+        single_session_locks_per_datacenter=None,
     ):
         self.container_mounts = {}
         self.datacenter_aware = (
@@ -73,6 +74,10 @@ class EcchronosConfig:
         # own set of keyspaces/tables (e.g. all tables with repair_type incremental).
         self.schedule_keyspaces = schedule_keyspaces
 
+        # Number of slots of the datacenter locks of the primary_range and all_replicated_ranges repair types, written
+        # as lock_factory.cas.single_session_locks_per_datacenter. The agent's own default (1) is used when None.
+        self.single_session_locks_per_datacenter = single_session_locks_per_datacenter
+
     def modify_configuration(self):
         self._modify_ecc_yaml_file()
         self._modify_security_yaml_file()
@@ -96,6 +101,7 @@ class EcchronosConfig:
         data = self._modify_connection_configuration(data)
         data = self._modify_scheduler_configuration(data)
         data = self._modify_twcs_configuration(data)
+        data = self._modify_lock_factory_configuration(data)
 
         if global_vars.JOLOKIA_ENABLED == "true":
             data = self._modify_jolokia_configuration(data)
@@ -113,6 +119,12 @@ class EcchronosConfig:
         return data
 
     def _modify_scheduler_configuration(self, data):
+        return data
+
+    def _modify_lock_factory_configuration(self, data):
+        if self.single_session_locks_per_datacenter is not None:
+            cas = data.setdefault("lock_factory", {}).setdefault("cas", {})
+            cas["single_session_locks_per_datacenter"] = self.single_session_locks_per_datacenter
         return data
 
     def _modify_twcs_configuration(self, data):

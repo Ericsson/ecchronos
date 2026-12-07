@@ -86,9 +86,24 @@ keyspaces:
 #      size_target:
 ##
 ## Specifies the default repair_type.
-## Possible values are: vnode, parallel_vnode, incremental
+## Possible values are: vnode, parallel_vnode, incremental, primary_range, all_replicated_ranges
 ## vnode = repair 1 vnode at a time (supports size_target to split the vnode further, in this case there will be 1 repair session per subrange)
 ## parallel_vnode = repair vnodes in parallel, this will combine vnodes into a single repair session per repair group
 ## incremental = repair vnodes incrementally (incremental repair)
+## primary_range = full repair of all the primary ranges of the node in one repair session, like 'nodetool repair -pr'.
+##                 Every managed node repairs its own primary ranges. size_target does not apply.
+## all_replicated_ranges = full repair of every range the node replicates in one repair session, with the replicas in all
+##                 datacenters. size_target does not apply. See repair_type in ecc.yml for when to use it.
 ##
 #      repair_type: vnode
+##
+## The datacenters a repair of repair_type all_replicated_ranges involves, besides the datacenter of the node that runs
+## the repair, which is always involved. Either a list of datacenter names, or a number of datacenters that are selected
+## at random for each repair among the datacenters the table is replicated to. At most one of them can be set, and only
+## for repair_type all_replicated_ranges. Without them every datacenter the table is replicated to is involved. See
+## repair_type in ecc.yml for more. Repairs that are run on demand do not use these settings, they use the ones in
+## ecc.yml, or the ones the request gives.
+##
+#      datacenters:
+#        - datacenter2
+#      random_datacenters: 1

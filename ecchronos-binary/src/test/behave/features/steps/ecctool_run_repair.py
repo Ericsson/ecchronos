@@ -53,6 +53,41 @@ def step_run_local_repair(context, keyspace, table, repair_type):
     handle_repair_output(context)
 
 
+def run_local_datacenter_repair(context, keyspace, table, repair_type, datacenter_params):
+    run_ecc_run_repair(
+        context,
+        ["-n", context.nodeid, "--keyspace", keyspace, "--table", table, "--repair_type", repair_type]
+        + datacenter_params,
+    )
+    handle_repair_output(context)
+
+
+@when(
+    "we run local datacenter repair for keyspace {keyspace} and table {table} with type {repair_type} "
+    "and datacenters {datacenters}"
+)
+def step_run_local_repair_with_datacenters(context, keyspace, table, repair_type, datacenters):
+    run_local_datacenter_repair(context, keyspace, table, repair_type, ["--datacenters", datacenters])
+
+
+@when(
+    "we run local datacenter repair for keyspace {keyspace} and table {table} with type {repair_type} "
+    "and random datacenters {number}"
+)
+def step_run_local_repair_with_random_datacenters(context, keyspace, table, repair_type, number):
+    run_local_datacenter_repair(context, keyspace, table, repair_type, ["--random_datacenters", number])
+
+
+@when(
+    "we run local datacenter repair for keyspace {keyspace} and table {table} with type {repair_type} "
+    "and both datacenter options"
+)
+def step_run_local_repair_with_both_datacenter_options(context, keyspace, table, repair_type):
+    run_local_datacenter_repair(
+        context, keyspace, table, repair_type, ["--datacenters", "datacenter2", "--random_datacenters", "1"]
+    )
+
+
 @when("we run twcs repair for keyspace {keyspace} and table {table} with type {repair_type}")
 def step_run_twcs_repair(context, keyspace, table, repair_type):
     run_ecc_run_repair(

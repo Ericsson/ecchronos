@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler;
 
+import com.ericsson.bss.cassandra.ecchronos.core.repair.config.DataCenterSelection;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
@@ -36,9 +37,30 @@ public interface OnDemandRepairScheduler
      * @return A view of the scheduled job.
      * @throws EcChronosException Thrown when the keyspace/table doesn't exist.
      */
+    default OnDemandRepairJobView scheduleJob(TableReference tableReference,
+                                              RepairType repairType,
+                                              UUID nodeId) throws EcChronosException
+    {
+        return scheduleJob(tableReference, repairType, nodeId, DataCenterSelection.none());
+    }
+
+    /**
+     * Create a repair that is slated to run once for a specified table, with datacenters of its own.
+     *
+     * @param tableReference The table to schedule a job on.
+     * @param repairType The type of the repair.
+     * @param nodeId The ID of the node on which the repair should run.
+     * @param dataCenters The datacenters to repair, which replace the ones of the repair configuration. Only
+     *        {@link RepairType#ALL_REPLICATED_RANGES} can be given datacenters. Empty for the ones of the repair
+     *        configuration.
+     * @return A view of the scheduled job.
+     * @throws EcChronosException Thrown when the keyspace/table doesn't exist.
+     * @throws IllegalArgumentException Thrown when datacenters are given for another repair type.
+     */
     OnDemandRepairJobView scheduleJob(TableReference tableReference,
                                       RepairType repairType,
-                                      UUID nodeId) throws EcChronosException;
+                                      UUID nodeId,
+                                      DataCenterSelection dataCenters) throws EcChronosException;
 
     /**
      * Create a repair that is slated to run once for a specified table for all replicas.

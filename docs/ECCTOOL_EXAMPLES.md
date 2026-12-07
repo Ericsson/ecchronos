@@ -221,6 +221,11 @@ Datacenter Exclusion added successfully.
 Use *repair-info* to check how much each table is repaired. The following example output shows the cluster wide repair
 information for all tables in the past 5 minutes.
 
+*repair-info* is based on the repair history of token ranges. A table repaired with `PRIMARY_RANGE` or
+`ALL_REPLICATED_RANGES` is listed, but is shown as not repaired (0.00), because its history is not recorded per token
+range. Use *schedules* and *repairs* to see
+how those tables are repaired.
+
 ```cmd
 ecctool repair-info --duration 5m --id 8a9d2a57-1388-42be-aab6-06a4e5f6fe84
 ```
@@ -285,7 +290,7 @@ The `Repaired(%)` is the number of ranges repaired vs total ranges. For manual r
 
 The `Completed at` is the time when the manual repair did finish.
 
-The `Repair type` of the repair. Can be `VNODE`, `PARALLEL_VNODE` or `INCREMENTAL`.
+The `Repair type` of the repair. Can be `VNODE`, `PARALLEL_VNODE`, `INCREMENTAL`, `PRIMARY_RANGE` or `ALL_REPLICATED_RANGES`.
 
 ## run-repair
 
@@ -307,6 +312,17 @@ ecctool run-repair --id 8a9d2a57-1388-42be-aab6-06a4e5f6fe84
 | 8a9d2a57-1388-42be-aab6-06a4e5f6fe84 | b0fe39fb-d143-4a20-b9c7-c9cb04904915 | test2                 | table1             | COMPLETED | 100.00      | 2025-12-16 14:04:00 | VNODE       |
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 Summary: 6 completed, 0 in queue, 0 blocked, 0 warning, 0 error
+```
+
+To repair some of the datacenters, instead of the ones that are configured in `ecc.yml`, use `--datacenters` with a
+comma separated list, or `--random_datacenters` with the number of datacenters to select at random. They only apply to
+`-r all_replicated_ranges`, cannot be given together, and replace both of the configured options. The datacenter of the
+node is always repaired, and `--random_datacenters 0` repairs only that. The request is kept in memory, so if ecChronos
+is restarted while the repair is running, it continues with the configured datacenters.
+
+```cmd
+ecctool run-repair --all -r all_replicated_ranges --datacenters dc2,dc3
+ecctool run-repair --all -r all_replicated_ranges --random_datacenters 1
 ```
 
 Columns are as follows:
@@ -342,6 +358,121 @@ No repair job running.
 ... or ...
 ```text
 Repair job with id cfffb267-b892-4980-965b-dffd12abc290 is running.
+```
+
+## get-logging-level and set-logging-level
+
+Use *get-logging-level* and *set-logging-level* to read and change the log levels of a running agent without
+restarting it, similar to `nodetool getlogginglevel` and `nodetool setlogginglevel` in Cassandra. This is useful to
+raise a logger to DEBUG or TRACE while investigating a problem and lower it again afterwards.
+
+Things to be aware of:
+
+* The change is made in memory only. It is lost when the agent restarts, and the levels in `logback.xml` apply again.
+* The change is per agent. Each ecChronos agent runs next to one Cassandra node, use `--url` to select the agent.
+* Like the other REST endpoints, these are not restricted. A very verbose level such as TRACE on a busy agent can
+  produce a lot of log output and fill the disk, so lower it again when done.
+
+Without arguments *get-logging-level* shows every logger that has an explicitly configured level, together with `ROOT`:
+
+```cmd
+ecctool get-logging-level
+```
+```text
+LOGGER  CONFIGURED  EFFECTIVE
+ROOT    INFO        INFO
+```
+
+Set a logger to DEBUG. The levels are TRACE, DEBUG, INFO, WARN, ERROR and OFF, in any case. The new state is shown:
+
+```cmd
+ecctool set-logging-level com.ericsson.bss.cassandra.ecchronos.core DEBUG
+```
+```text
+LOGGER                                     CONFIGURED  EFFECTIVE
+com.ericsson.bss.cassandra.ecchronos.core  DEBUG       DEBUG
+```
+
+The logger now shows up in the list:
+
+```cmd
+ecctool get-logging-level
+```
+```text
+LOGGER                                     CONFIGURED  EFFECTIVE
+ROOT                                       INFO        INFO
+com.ericsson.bss.cassandra.ecchronos.core  DEBUG       DEBUG
+```
+
+For a single logger both the configured and the effective level are shown. A logger without an explicit level has
+no configured level (shown as `-`) and inherits its effective level from the closest parent logger, or from `ROOT`:
+
+```cmd
+ecctool get-logging-level com.ericsson.bss.cassandra.ecchronos.core.impl.repair
+```
+```text
+LOGGER                                                 CONFIGURED  EFFECTIVE
+com.ericsson.bss.cassandra.ecchronos.core.impl.repair  -           INFO
+```
+
+`ROOT` is the name of the root logger. It can be read and set, but not reset:
+
+```cmd
+ecctool set-logging-level ROOT WARN
+```
+```text
+LOGGER  CONFIGURED  EFFECTIVE
+ROOT    WARN        WARN
+```
+
+Use `reset` to remove the explicit level of a logger so that it inherits again:
+
+```cmd
+ecctool set-logging-level com.ericsson.bss.cassandra.ecchronos.core reset
+```
+```text
+LOGGER                                     CONFIGURED  EFFECTIVE
+com.ericsson.bss.cassandra.ecchronos.core  -           WARN
+```
+
+With JSON output format selected:
+
+```cmd
+ecctool get-logging-level --output json
+```
+```json
+{
+    "timestamp": "2026-11-20 14:30:00",
+    "logging": {
+        "loggers": [
+            {
+                "logger": "ROOT",
+                "configured_level": "WARN",
+                "effective_level": "WARN"
+            }
+        ]
+    }
+}
+```
+
+An invalid level or an empty logger name is rejected before anything is sent, with a non-zero exit code, and no level
+is changed:
+
+```cmd
+ecctool set-logging-level com.ericsson.bss.cassandra.ecchronos.core LOUD
+```
+```text
+ecctool.py set-logging-level: error: argument LEVEL: invalid level 'LOUD', must be one of TRACE, DEBUG, INFO, WARN, ERROR, OFF or reset
+```
+
+The same operations are available over REST, for example with curl:
+
+```cmd
+curl -X PUT -H "Content-Type: application/json" -d '{"level": "DEBUG"}' \
+  http://localhost:8080/repair-management/v2/logging/com.ericsson.bss.cassandra.ecchronos.core
+curl -X PUT -H "Content-Type: application/json" -d '{"level": "reset"}' \
+  http://localhost:8080/repair-management/v2/logging/com.ericsson.bss.cassandra.ecchronos.core
+curl http://localhost:8080/repair-management/v2/logging/ROOT
 ```
 
 ## schedules
@@ -386,6 +517,8 @@ The `Status` of the repair, where possible states are:
 * `COMPLETED`
   - `VNODE` The schedule is completed and all ranges have been repaired within the interval.
   - `INCREMENTAL` All data is repaired, i.e. Repaired(%) is 100%.
+  - `PRIMARY_RANGE` The primary ranges of the node have been repaired within the interval.
+  - `ALL_REPLICATED_RANGES` All the ranges the node replicates have been repaired within the interval.
 * `BLOCKED` The schedule is blocked. Occurs if a schedule should be executing but is blocked by a run-policy or if a\
   repair task has failed and triggered a backoff (30 minutes).
 
@@ -393,20 +526,25 @@ The `Repaired(%)` depends on the repair type used:
 * `VNODE` The number of ranges repaired within the interval vs total ranges. For schedules this value can go up and\
   down as ranges become unrepaired.
 * `INCREMENTAL` The amount of data repaired. 100% means all data is repaired.
+* `PRIMARY_RANGE` and `ALL_REPLICATED_RANGES` Either 0% or 100%. The ranges are repaired in one repair session, so it\
+  is 100% if the last successful repair finished within the interval, and 0% otherwise.
 
 The `Completed at` depends on the repair type used:
 * `VNODE` The time when the all ranges for the schedule are repaired. ecChronos assumes all ranges are repaired if\
   there is no repair history available.
 * `INCREMENTAL` The last known point in time all data was repaired. If `Repaired(%)` is at 100% this will normally be\
   the current time.
+* `PRIMARY_RANGE` and `ALL_REPLICATED_RANGES` The time the last successful repair of that type of the node finished,\
+  according to the repair history.
 
 The `Next repair` depends on the repair type used:
 * `VNODE` The time the schedule will be made ready for execution. This is based on the "oldest range repair time" +\
   "interval" - "repair time taken" for the ranges. This is updated each time a repair group is completed.
 * `INCREMENTAL` If there is something to repair, i.e. `Repaired(%)` is not 100%, this is the time it will be made ready\
   for execution. This will always be "completed at" + "interval".
+* `PRIMARY_RANGE` and `ALL_REPLICATED_RANGES` "completed at" + "interval".
 
-The `Repair type` is the type of the schedule. Can be `VNODE`, `PARALLEL_VNODE` or `INCREMENTAL`.
+The `Repair type` is the type of the schedule. Can be `VNODE`, `PARALLEL_VNODE`, `INCREMENTAL`, `PRIMARY_RANGE` or `ALL_REPLICATED_RANGES`.
 
 ## start
 
@@ -633,6 +771,7 @@ $ ecctool config
   "session_window_ms": 300000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 40,
   "hung_repair_recovery_enabled": false,
   "hung_repair_stall_threshold_ms": 1800000,
@@ -649,6 +788,7 @@ $ ecctool config --session-window 10m
   "session_window_ms": 600000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 40,
   "hung_repair_recovery_enabled": false,
   "hung_repair_stall_threshold_ms": 1800000,
@@ -665,6 +805,7 @@ $ ecctool config --max-wait-time 60
   "session_window_ms": 300000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 60,
   "hung_repair_recovery_enabled": false,
   "hung_repair_stall_threshold_ms": 1800000,
@@ -681,6 +822,7 @@ $ ecctool config --hung-repair-recovery on --hung-repair-threshold 45m
   "session_window_ms": 300000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 40,
   "hung_repair_recovery_enabled": true,
   "hung_repair_stall_threshold_ms": 2700000,
@@ -697,6 +839,7 @@ $ ecctool config --hung-repair-recovery off
   "session_window_ms": 300000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 40,
   "hung_repair_recovery_enabled": false,
   "hung_repair_stall_threshold_ms": 2700000,
@@ -713,6 +856,7 @@ $ ecctool config --hung-repair-recovery on --hung-repair-bypass-coordinator on
   "session_window_ms": 300000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 40,
   "hung_repair_recovery_enabled": true,
   "hung_repair_stall_threshold_ms": 1800000,
@@ -729,11 +873,34 @@ $ ecctool config --hung-repair-recovery on --hung-repair-force on
   "session_window_ms": 300000,
   "cooldown_ms": 0,
   "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 40,
   "hung_repair_recovery_enabled": true,
   "hung_repair_stall_threshold_ms": 1800000,
   "hung_repair_bypass_coordinator_check": false,
   "hung_repair_force": true
+}
+```
+
+### Update the datacenter locks of primary range and all replicated ranges repair
+
+`--single-session-locks-per-datacenter` is how many repairs of the types `primary_range` and `all_replicated_ranges` can
+run in a datacenter at the same time. They take datacenter locks of their own, which `--locks-per-resource` does not
+change, and the table lock of such a repair always has one slot, so it is repairs of different tables that run together.
+It must be at least 1, and all ecChronos instances managing the cluster should have the same value.
+
+```console
+$ ecctool config --single-session-locks-per-datacenter 2
+{
+  "session_window_ms": 300000,
+  "cooldown_ms": 0,
+  "locks_per_resource": 3,
+  "single_session_locks_per_datacenter": 2,
+  "max_wait_time_minutes": 40,
+  "hung_repair_recovery_enabled": false,
+  "hung_repair_stall_threshold_ms": 1800000,
+  "hung_repair_bypass_coordinator_check": false,
+  "hung_repair_force": false
 }
 ```
 
@@ -745,6 +912,7 @@ $ ecctool config --session-window 5m --cooldown 30s --locks-per-resource 5 --max
   "session_window_ms": 300000,
   "cooldown_ms": 30000,
   "locks_per_resource": 5,
+  "single_session_locks_per_datacenter": 1,
   "max_wait_time_minutes": 60,
   "hung_repair_recovery_enabled": false,
   "hung_repair_stall_threshold_ms": 1800000,
