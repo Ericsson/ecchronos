@@ -9,7 +9,7 @@ For keeping track of the history it is recommended that most communication is pe
 ### Prerequisites
 
 * Maven
-* Java 17 / 21
+* Java 17 / 21 / 25
 * Docker (for test setup)
 * Python 3
 
@@ -60,6 +60,29 @@ The builds required to merge a pull request are contained within the [Github con
 All checks need to pass before merging a pull request.
 The current PMD rules are constantly evolving.
 If you encounter a PMD rule that seems odd or non-relevant feel free to discuss it within an issue or pull request.
+
+#### Tests in CI
+
+The `Test report` workflow runs these jobs on every pull request and on pushes to `master`:
+
+| Job                       | JDK        | Cassandra                                                        |
+|---------------------------|------------|------------------------------------------------------------------|
+| Python unit tests         | -          | -                                                                |
+| Unit tests                | 17, 21, 25 | The tests' default on JDK 17 and 21, 6.0 on JDK 25               |
+| Style check               | 17         | -                                                                |
+| Integration, all suites   | 17         | 5.0 (4.1 for the standalone suite as well)                       |
+| Integration, subset       | 21         | 5.0                                                              |
+| Integration, subset       | 25         | 6.0                                                              |
+
+The subset is the Standalone, Topology, Jolokia Python and Jolokia Python PEM integration suites.
+
+Only the "All tests passed" job is a required status check. It succeeds when every other job has succeeded, so changing
+the matrix does not require changing the branch protection rules. Pushes to branches other than `master` run the
+smaller `Quick checks` workflow (Python unit tests, style check and unit tests on JDK 17).
+
+The JDK is the runtime that runs the build and the tests, and the code is compiled for the same Java version
+(`-Djava.version`). Cassandra 6.0 is not released yet: the `cassandra:6.0` Docker image is currently the same image as
+`6.0-alpha2`, so a failure on JDK 25 can come from Cassandra and not from ecChronos.
 
 #### Built with
 
@@ -137,6 +160,21 @@ The current test setup employs Testcontainers to create a simplified Cassandra i
 ```bash
 CASSANDRA_VERSION=5.0 JOLOKIA_VERSION=2.6.1 docker-compose -f docker-compose.yml up --build
 ```
+
+`CASSANDRA_VERSION` can be any version that has a `cassandra` Docker image, for example `6.0`. The integration tests
+take the version from `-Dit.cassandra.version`, for example `-Dit.cassandra.version=6.0`.
+
+The suites of the CI workflow can be run locally with `scripts/run-ci.sh`, which can select the JDK and the Cassandra
+version, for example:
+
+```bash
+scripts/run-ci.sh --java 25 --cassandra 6.0 unit it-standalone-50
+```
+
+`--cassandra` replaces the Cassandra version of every selected suite, so the suite names that contain a version
+(`it-standalone-41` and `it-standalone-50`) only name the suite and not the version that runs. `--java` uses the JDK in
+`JAVA_HOME_<version>_X64` if that is set (as in the GitHub runners) and otherwise the `java` on the `PATH`.
+Run `scripts/run-ci.sh --help` for the options.
 
 `JOLOKIA_VERSION` is required and has no default; it must match the `jolokia.adapter.version`
 property in the root `pom.xml` so the Jolokia agent attached to Cassandra stays in lockstep with

@@ -4,9 +4,19 @@
 
 Below matrix defines which ecChronos agent versions have been tested and verified with which Cassandra version.
 
-| ecchronos version      | Cassandra 3.0.X | Cassandra 3.11.X | Cassandra 4.0.X | Cassandra 4.1.X | Cassandra 5.0.x |
-|------------------------|-----------------|------------------|-----------------|-----------------|-----------------|
-| &gt;= 1.0.0            |                 |                  | X               | X               | X               |
+| ecchronos version      | Cassandra 3.0.X | Cassandra 3.11.X | Cassandra 4.0.X | Cassandra 4.1.X | Cassandra 5.0.x | Cassandra 6.0.x |
+|------------------------|-----------------|------------------|-----------------|-----------------|-----------------|-----------------|
+| &gt;= 1.0.0            |                 |                  | X               | X               | X               | X<sup>1</sup>   |
+
+<sup>1</sup> Cassandra 6.0 is only partly tested, and only on an alpha version:
+
+* **Subset of the tests.** In CI, Cassandra 6.0 runs the unit tests and the Standalone, Topology, Jolokia Python and
+  Jolokia Python PEM integration suites, on JDK 25. Cassandra 5.0 runs all of the integration suites. The incremental,
+  primary range, all replicated ranges and datacenter aware multi-agent suites are not run against Cassandra 6.0 in CI.
+* **Alpha version.** Cassandra 6.0 is not released. The `cassandra:6.0` Docker image the tests use is currently the same
+  image as `6.0-alpha2`, so the behavior of Cassandra can still change before the release.
+
+See [Tests in CI](TESTS.md#tests-in-ci) for what is tested on which Java and Cassandra version.
 
 ## Jolokia
 

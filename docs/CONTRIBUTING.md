@@ -9,7 +9,7 @@ For keeping track of the history it is recommended that most communication is pe
 ### Prerequisites
 
 * Maven
-* JDK17
+* Java 17 / 21 / 25
 * Docker (for test setup)
 * Python
 
@@ -30,6 +30,8 @@ This will make it quicker to perform reviews and merging the pull requests.
 ### Builds
 
 The builds required to merge a pull request are contained within the [Github configuration](../.github/workflows/actions.yml) and include tests, code coverage as well as PMD checks.
+
+The JDK and Cassandra versions the builds run on are described in [Tests in CI](TESTS.md#tests-in-ci).
 
 All checks need to pass before merging a pull request.
 The current PMD rules are constantly evolving.
