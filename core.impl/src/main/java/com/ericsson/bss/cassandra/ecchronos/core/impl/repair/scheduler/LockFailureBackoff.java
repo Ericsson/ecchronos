@@ -42,15 +42,20 @@ final class LockFailureBackoff
 {
     private static final Logger LOG = LoggerFactory.getLogger(LockFailureBackoff.class);
 
+    private static final int FIRST_ITERATOR_FAILURE = 1;
+
     /** Maximum multiplier applied to the base backoff when client saturation timeouts repeat, this must be a power-of-two. */
     static final int MAX_SATURATION_BACKOFF_MULTIPLIER = 32;
     /** Metric counting lock acquisition failures caused by client-side saturation (CQL timeouts). */
     static final String METRIC_LOCK_SATURATION_TIMEOUTS = "ecc.lock.saturation.timeouts";
     /** Metric counting lock acquisition failures caused by cluster unavailability / contention. */
     static final String METRIC_LOCK_UNAVAILABLE = "ecc.lock.unavailable";
+    /** Metric counting the times a job could not make its tasks for a pass, because its iterator threw. */
+    static final String METRIC_JOB_ITERATOR_FAILURES = "ecc.job.iterator.failures";
 
     private final ConcurrentHashMap<ScheduledJob, Long> myContentionBackoff = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<ScheduledJob, AtomicInteger> mySaturationTimeouts = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<ScheduledJob, AtomicInteger> myIteratorFailures = new ConcurrentHashMap<>();
     private final long myRunIntervalInMs;
     private final MeterRegistry myMeterRegistry;
 
@@ -126,14 +131,58 @@ final class LockFailureBackoff
         }
     }
 
+    /**
+     * Record that the tasks of a job could not be made for a pass, because its iterator threw. The job is backed off
+     * with a window that doubles for every failure in a row, up to {@link #MAX_SATURATION_BACKOFF_MULTIPLIER} times
+     * the flat backoff, so the other jobs of the node are run meanwhile and a job that keeps failing is tried less
+     * and less often. The window ends by itself, so a job whose cause is gone, for example a token map that was not
+     * available yet, runs again without anyone doing anything.
+     *
+     * @param job the job whose iterator threw.
+     * @param throwable the failure.
+     * @param nodeID the node the job runs on (for logging context).
+     */
+    void recordIteratorFailure(final ScheduledJob job, final Throwable throwable, final UUID nodeID)
+    {
+        int consecutive = myIteratorFailures.computeIfAbsent(job, k -> new AtomicInteger(0)).incrementAndGet();
+        incrementMetric(METRIC_JOB_ITERATOR_FAILURES);
+        long backoff = flatBackoff() * backoffMultiplier(consecutive);
+        myContentionBackoff.put(job, System.currentTimeMillis() + backoff);
+        if (consecutive == FIRST_ITERATOR_FAILURE)
+        {
+            LOG.warn("Unable to make the tasks of job {} on node {}, it is skipped for {} ms and the other jobs of the "
+                    + "node run meanwhile", job, nodeID, backoff, throwable);
+        }
+        else
+        {
+            LOG.warn("Unable to make the tasks of job {} on node {} {} times in a row ({}), it is skipped for {} ms",
+                    job, nodeID, consecutive, throwable.toString(), backoff);
+            LOG.debug("Failure of the tasks of job {} on node {}", job, nodeID, throwable);
+        }
+    }
+
+    /**
+     * Note that the tasks of a job could be made, which ends a run of failures of its iterator.
+     *
+     * @param job the job whose iterator did not throw.
+     */
+    void clearIteratorFailures(final ScheduledJob job)
+    {
+        myIteratorFailures.remove(job);
+    }
+
+    private static long backoffMultiplier(final int consecutive)
+    {
+        int maxExponent = Integer.numberOfTrailingZeros(MAX_SATURATION_BACKOFF_MULTIPLIER);
+        int exponent = Math.min(consecutive - 1, maxExponent);
+        return 1L << exponent;
+    }
+
     private void recordSaturation(final ScheduledJob job, final UUID nodeID)
     {
         int consecutive = mySaturationTimeouts.computeIfAbsent(job, k -> new AtomicInteger(0)).incrementAndGet();
         incrementMetric(METRIC_LOCK_SATURATION_TIMEOUTS);
-        int maxExponent = Integer.numberOfTrailingZeros(MAX_SATURATION_BACKOFF_MULTIPLIER);
-        int exponent = Math.min(consecutive - 1, maxExponent);
-        long multiplier = 1L << exponent;
-        long backoff = flatBackoff() * multiplier;
+        long backoff = flatBackoff() * backoffMultiplier(consecutive);
         myContentionBackoff.put(job, System.currentTimeMillis() + backoff);
         LOG.warn("ecChronos appears saturated: lock acquisition for job {} on node {} timed out {} time(s) in a row "
                 + "(client-side). Backing off {} ms before retrying. Cassandra is not necessarily unavailable.",
@@ -151,6 +200,19 @@ final class LockFailureBackoff
         {
             myMeterRegistry.counter(name).increment();
         }
+    }
+
+    /**
+     * How long the backoff window of a job has left. Made available for testing.
+     *
+     * @param job the job.
+     * @return the time left of the window in milliseconds, or 0 if the job is not backing off.
+     */
+    @VisibleForTesting
+    long backoffRemainingInMs(final ScheduledJob job)
+    {
+        Long backoffUntil = myContentionBackoff.get(job);
+        return backoffUntil == null ? 0L : Math.max(0L, backoffUntil - System.currentTimeMillis());
     }
 
     /**
@@ -184,6 +246,7 @@ final class LockFailureBackoff
     {
         myContentionBackoff.remove(job);
         mySaturationTimeouts.remove(job);
+        myIteratorFailures.remove(job);
     }
 
     /**
@@ -193,5 +256,6 @@ final class LockFailureBackoff
     {
         myContentionBackoff.clear();
         mySaturationTimeouts.clear();
+        myIteratorFailures.clear();
     }
 }

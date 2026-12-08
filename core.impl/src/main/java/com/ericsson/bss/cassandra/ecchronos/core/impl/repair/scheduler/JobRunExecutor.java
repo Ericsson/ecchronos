@@ -139,7 +139,18 @@ final class JobRunExecutor
         int index = 0;
         boolean windowTruncated = false;
         List<ScheduledTask> tasksForSession = new ArrayList<>();
-        job.iterator().forEachRemaining(tasksForSession::add);
+        try
+        {
+            job.iterator().forEachRemaining(tasksForSession::add);
+        }
+        catch (Exception e)
+        {
+            // The tasks of the job could not be made, for example because the replicas could not be read. It is
+            // backed off, so that the other jobs of the node get their turn, instead of failing the whole pass.
+            myLockFailureBackoff.recordIteratorFailure(job, e, nodeID);
+            return new DrainResult(0, false);
+        }
+        myLockFailureBackoff.clearIteratorFailures(job);
         for (ScheduledTask task : tasksForSession)
         {
             if (!withinSessionWindow(sessionStart, sessionWindowInMs))
