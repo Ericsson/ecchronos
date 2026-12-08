@@ -23,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
 import java.time.Clock;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -32,6 +33,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * Focused tests for {@link JobRunExecutor}'s lazy node resolution.
@@ -52,6 +58,8 @@ public class TestJobRunExecutor
     private ScheduledJob mockJob;
     @Mock
     private Node mockNode;
+    @Mock
+    private SessionLockPool mockSessionLockPool;
 
     private final UUID nodeId = UUID.randomUUID();
 
@@ -112,4 +120,49 @@ public class TestJobRunExecutor
                 .as("once the node is registered, the executor resolves the current node on its next use")
                 .isSameAs(mockNode);
     }
+
+    @Test
+    public void testAnIteratorThatThrowsBacksTheJobOffInsteadOfFailingThePass()
+    {
+        UUID jobId = UUID.randomUUID();
+        when(mockJob.getJobId()).thenReturn(jobId);
+        IllegalStateException failure = new IllegalStateException("no token map");
+        when(mockJob.iterator()).thenThrow(failure);
+
+        int executed = executor.executeJobTasks(mockJob, System.currentTimeMillis(), mockSessionLockPool, 60_000L,
+                false);
+
+        assertThat(executed).isZero();
+        verify(mockLockFailureBackoff).recordIteratorFailure(mockJob, failure, nodeId);
+        verify(mockJob, never()).refreshState();
+        verify(mockLockFailureBackoff, never()).clearIteratorFailures(any());
+    }
+
+    @Test
+    public void testAnIteratorThatThrowsDoesNotFailAPassThatRefreshesTheState()
+    {
+        when(mockJob.getJobId()).thenReturn(UUID.randomUUID());
+        IllegalStateException failure = new IllegalStateException("no token map");
+        when(mockJob.iterator()).thenThrow(failure);
+
+        int executed = executor.executeJobTasks(mockJob, System.currentTimeMillis(), mockSessionLockPool, 60_000L,
+                true);
+
+        assertThat(executed).isZero();
+        verify(mockLockFailureBackoff).recordIteratorFailure(mockJob, failure, nodeId);
+        verify(mockJob, never()).refreshState(anyBoolean());
+    }
+
+    @Test
+    public void testAnIteratorThatWorksEndsARunOfIteratorFailures()
+    {
+        when(mockJob.getJobId()).thenReturn(UUID.randomUUID());
+        when(mockJob.iterator()).thenReturn(Collections.emptyIterator());
+
+        executor.executeJobTasks(mockJob, System.currentTimeMillis(), mockSessionLockPool, 60_000L, false);
+
+        verify(mockLockFailureBackoff).clearIteratorFailures(mockJob);
+        verify(mockLockFailureBackoff, never()).recordIteratorFailure(any(), any(), any());
+    }
 }
+

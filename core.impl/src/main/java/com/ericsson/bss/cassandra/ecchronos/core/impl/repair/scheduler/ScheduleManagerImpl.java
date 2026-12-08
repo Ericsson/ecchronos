@@ -606,27 +606,34 @@ public final class ScheduleManagerImpl implements ScheduleManager, Closeable
             mySchedulerMetrics.recordRefresh(System.nanoTime() - refreshStart, candidates.size());
 
             boolean hadRunnableWork = false;
-            for (ScheduledJob next : candidates)
+            try
             {
-                if (myLockFailureBackoff.isInBackoff(next))
+                for (ScheduledJob next : candidates)
                 {
-                    continue;
-                }
-                myLockFailureBackoff.clearBackoff(next);
-                if (validate(next))
-                {
-                    hadRunnableWork = true;
-                    currentExecutingJobs.put(nodeID, next);
-                    hadWork = runSession(next, candidates);
-                    break;
-                }
-                if (myClock.get().millis() - tickStart > myRunIntervalInMs)
-                {
-                    break;
+                    if (myLockFailureBackoff.isInBackoff(next))
+                    {
+                        continue;
+                    }
+                    myLockFailureBackoff.clearBackoff(next);
+                    if (validate(next))
+                    {
+                        hadRunnableWork = true;
+                        currentExecutingJobs.put(nodeID, next);
+                        hadWork = runSession(next, candidates);
+                        break;
+                    }
+                    if (myClock.get().millis() - tickStart > myRunIntervalInMs)
+                    {
+                        break;
+                    }
                 }
             }
-            currentExecutingJobs.remove(nodeID);
-            mySchedulerMetrics.recordPassOutcome(hadWork, hadRunnableWork, nodeID);
+            finally
+            {
+                // Also when the pass fails, or the job would be shown as running until a later pass cleaned it up.
+                currentExecutingJobs.remove(nodeID);
+                mySchedulerMetrics.recordPassOutcome(hadWork, hadRunnableWork, nodeID);
+            }
             return hadWork;
         }
 
