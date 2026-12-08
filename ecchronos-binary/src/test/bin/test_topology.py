@@ -30,13 +30,12 @@ logger = logging.getLogger(__name__)
 DEFAULT_WAIT_TIME_IN_SECS = 120
 
 # Diagnostics for topology changes that ecChronos does not pick up (e.g. a missing onRemove on
-# Cassandra 6.0): driver DEBUG for control-connection events and node metadata handling, and
-# TRACE for the events Cassandra sends to clients.
+# Cassandra 6.0): driver DEBUG for control-connection events and node metadata handling
+# (written to ecc.debug.log).
 DRIVER_DEBUG_LOGGERS = [
     "com.datastax.oss.driver.internal.core.control",
     "com.datastax.oss.driver.internal.core.metadata",
 ]
-CASSANDRA_EVENT_LOGGER = "org.apache.cassandra.transport.Server"
 
 # Max time to wait for ecChronos's view to catch up with a topology change.
 # Only delays a failing run, not a passing one.
@@ -74,7 +73,6 @@ def test_add_node(install_cassandra_cluster, test_environment):
 
 @pytest.mark.dependency(name="test_remove_node", depends=["test_add_node"])
 def test_remove_node(install_cassandra_cluster, test_environment):
-    install_cassandra_cluster.set_log_level_on_all_nodes(CASSANDRA_EVENT_LOGGER, "TRACE")
     install_cassandra_cluster.stop_extra_node()
     install_cassandra_cluster._wait_for_nodes_to_be_up(4, DEFAULT_WAIT_TIME_IN_SECS * 1000)
     assert install_cassandra_cluster.verify_node_count(4)

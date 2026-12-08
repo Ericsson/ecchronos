@@ -743,33 +743,6 @@ class CassandraCluster:
             nodetool = f"nodetool -u cassandra -pw cassandra {args}"
         return ["docker", "exec", container_ref, "bash", "-c", nodetool]
 
-    def set_log_level_on_all_nodes(self, logger_name, level):
-        """Best-effort 'nodetool setlogginglevel' on every Cassandra node (incl. the extra node).
-
-        Diagnostics only; a failure is logged and never raised.
-        """
-        for label, ref in self._nodes_for_log_collection():
-            try:
-                result = subprocess.run(
-                    self._nodetool_command(ref, f"setlogginglevel {logger_name} {level}"),
-                    timeout=DEFAULT_WAIT_TIME_IN_SECS,
-                    encoding="utf-8",
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    check=False,
-                )
-                if result.returncode != 0:
-                    logger.warning(
-                        "setlogginglevel %s %s failed on %s (rc=%s): %s",
-                        logger_name,
-                        level,
-                        label,
-                        result.returncode,
-                        result.stderr.strip(),
-                    )
-            except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-except
-                logger.warning("setlogginglevel %s %s failed on %s: %s", logger_name, level, label, exc)
-
     def flush_all_nodes(self, keyspace=None):
         """Run 'nodetool flush' on every Cassandra node so memtables hit disk as SSTables.
 
