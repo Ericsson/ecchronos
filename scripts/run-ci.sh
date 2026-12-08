@@ -27,6 +27,11 @@
 #   ./run-ci.sh all                   # run every suite (slow; needs Docker)
 #   ./run-ci.sh unit style            # run specific suites by key
 #   ./run-ci.sh --java 21 unit        # use a specific JDK (if JAVA_HOME_21_X64 or similar is set)
+#   ./run-ci.sh --java 25 --cassandra 6.0 unit it-standalone-50
+#                                     # run suites against another Cassandra version than the one in their definition
+#                                     # (replaces the -Dit.cassandra.version of every suite that has one, and adds it
+#                                     # to the unit suite). The suite keys it-standalone-41 and it-standalone-50 only
+#                                     # name the suite, not the version that runs.
 #   ./run-ci.sh --skip-setup unit     # skip the black check + dependency install
 #                                     # (NOTE: also skips the clean rebuild; ensure classes/.m2 are already fresh)
 #   ./run-ci.sh --no-black unit       # skip only the black check
@@ -53,6 +58,7 @@ cd "$REPO_ROOT"
 export MAVEN_OPTS="-Dmaven.wagon.http.retryHandler.class=standard -Dmaven.wagon.http.retryHandler.count=3 -Dhttp.keepAlive=false -Dmaven.wagon.http.pool=false -Dmaven.wagon.httpconnectionManager.ttlSeconds=120"
 
 JAVA_VERSION="17"
+CASSANDRA_VERSION=""   # empty: use the version in each suite definition
 RUN_BLACK=1
 RUN_SETUP=1
 SELECTED=()
@@ -105,7 +111,7 @@ ALL_KEYS=(python-unit unit style it-standalone-41 it-standalone-50 it-python it-
 DEFAULT_KEYS=(python-unit unit style)
 
 usage() {
-    sed -n '2,41p' "$0" | sed 's/^#//; s/^ //'
+    sed -n '2,47p' "$0" | sed 's/^#//; s/^ //'
     exit 0
 }
 
@@ -124,7 +130,13 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         -h|--help)       usage ;;
         --list)          list_suites ;;
-        --java)          JAVA_VERSION="$2"; shift 2 ;;
+        --java)          [[ $# -ge 2 ]] || { echo "--java needs a version" >&2; exit 2; }
+                         JAVA_VERSION="$2"; shift 2 ;;
+        --cassandra)     [[ $# -ge 2 ]] || { echo "--cassandra needs a version" >&2; exit 2; }
+                         # The version ends up in a Maven argument and in a docker image tag, so only allow
+                         # what an image tag version contains.
+                         [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "Invalid Cassandra version: $2" >&2; exit 2; }
+                         CASSANDRA_VERSION="$2"; shift 2 ;;
         --no-black)      RUN_BLACK=0; shift ;;
         --skip-setup)    RUN_SETUP=0; shift ;;
         all)             SELECTED=("${ALL_KEYS[@]}"); shift ;;
@@ -152,6 +164,9 @@ if [[ -n "${!jdk_var:-}" ]]; then
     export PATH="$JAVA_HOME/bin:$PATH"
 fi
 echo "==> Using Java: $(java -version 2>&1 | head -1)  (target java.version=$JAVA_VERSION)"
+if [[ -n "$CASSANDRA_VERSION" ]]; then
+    echo "==> Cassandra version override: $CASSANDRA_VERSION"
+fi
 
 # ---- Track results ----
 declare -a RESULTS
@@ -290,8 +305,21 @@ for key in "${SELECTED[@]}"; do
         continue
     fi
 
+    # --cassandra: replace the Cassandra version of the suite, or add it to the unit suite, which uses the version
+    # for the tests that start Cassandra. The style suite does not start Cassandra and is left as it is.
+    label="$name [$key]"
+    if [[ -n "$CASSANDRA_VERSION" ]]; then
+        if [[ "$goals" == *-Dit.cassandra.version=* ]]; then
+            goals="$(sed -E "s/-Dit\.cassandra\.version=[^ ]+/-Dit.cassandra.version=$CASSANDRA_VERSION/" <<<"$goals")"
+            label="$label (Cassandra $CASSANDRA_VERSION)"
+        elif [[ "$key" == "unit" ]]; then
+            goals="$goals -Dit.cassandra.version=$CASSANDRA_VERSION"
+            label="$label (Cassandra $CASSANDRA_VERSION)"
+        fi
+    fi
+
     # shellcheck disable=SC2086  # goals is intentionally word-split into maven args
-    run_suite "$key" "$name [$key]" \
+    run_suite "$key" "$label" \
         mvn $goals -Djava.version="$JAVA_VERSION" -Dnet.bytebuddy.experimental=true -B
 done
 
