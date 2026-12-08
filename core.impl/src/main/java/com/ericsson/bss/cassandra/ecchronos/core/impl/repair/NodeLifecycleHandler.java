@@ -131,7 +131,7 @@ public class NodeLifecycleHandler
      */
     public void onDown(final Node node)
     {
-        LOG.debug("{} switched state to DOWN.", node);
+        LOG.info("Driver reported node DOWN: {}", describe(node));
     }
 
     /**
@@ -141,6 +141,7 @@ public class NodeLifecycleHandler
      */
     public void onAdd(final Node node)
     {
+        LOG.debug("Driver reported node ADD: {}", describe(node));
         if (myAgentNativeConnectionProvider == null || myAgentNativeConnectionProvider.confirmNodeValid(node))
         {
             LOG.info("Node added {}", node.getHostId());
@@ -165,6 +166,10 @@ public class NodeLifecycleHandler
                 LOG.debug("myScheduleManager not ready when Node added {}", node.getHostId());
             }
         }
+        else
+        {
+            LOG.debug("Ignoring node ADD, node is not managed by this agent: {}", describe(node));
+        }
     }
 
     /**
@@ -174,6 +179,7 @@ public class NodeLifecycleHandler
      */
     public void onRemove(final Node node)
     {
+        LOG.info("Driver reported node REMOVE: {}", describe(node));
         if (myAgentNativeConnectionProvider == null || myAgentNativeConnectionProvider.confirmNodeValid(node))
         {
             LOG.info("Node removed {}", node.getHostId());
@@ -191,6 +197,16 @@ public class NodeLifecycleHandler
                 myScheduleManager.removeScheduleFutureForNode(node.getHostId());
             }
         }
+        else
+        {
+            LOG.debug("Ignoring node REMOVE, node is not managed by this agent: {}", describe(node));
+        }
+    }
+
+    private static String describe(final Node node)
+    {
+        return String.format("hostId=%s, endPoint=%s, datacenter=%s, state=%s",
+                node.getHostId(), node.getEndPoint(), node.getDatacenter(), node.getState());
     }
 
     private void clearReplicaSetCache()
