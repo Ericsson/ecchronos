@@ -36,6 +36,7 @@ class EcchronosConfig:
         schedule_initial_delay_unit=None,
         soak_keyspaces=None,
         debug_logging=False,
+        debug_loggers=None,
         repair_type=None,
         schedule_keyspaces=None,
         single_session_locks_per_datacenter=None,
@@ -63,6 +64,11 @@ class EcchronosConfig:
         # When True, run the agent at DEBUG log level and ensure the debug log file is
         # written into the mounted log directory so it is captured as a host artifact.
         self.debug_logging = debug_logging
+
+        # Extra logger names (e.g. Cassandra driver packages) to run at DEBUG, written only to the
+        # ecc.debug.log file in the mounted log directory. Independent of debug_logging, so the
+        # agent's own packages stay at their normal level unless debug_logging is also set.
+        self.debug_loggers = list(debug_loggers) if debug_loggers else []
 
         # Global default repair type written into ecc.yml (repair.repair_type). When set,
         # every table without an explicit per-table repair_type inherits this type. Used
@@ -246,8 +252,8 @@ class EcchronosConfig:
             else:
                 result.append(line)
 
-        if self.debug_logging:
-            result = self._apply_debug_logging(result)
+        if self.debug_logging or self.debug_loggers:
+            result = self._apply_debug_logging(result, self.debug_logging, self.debug_loggers)
 
         self.container_mounts["logback"] = {
             "host": self.write_tmp(result, ".xml"),
@@ -260,7 +266,7 @@ class EcchronosConfig:
     ECCHRONOS_LOGGER = "com.ericsson.bss.cassandra.ecchronos"
 
     @staticmethod
-    def _apply_debug_logging(lines):
+    def _apply_debug_logging(lines, ecchronos_debug=True, extra_loggers=()):
         """Enable DEBUG logging for ecChronos only, captured as a host artifact.
 
         - Redirect the FILE_DEBUG appender's file (and rolling pattern) into the mounted
@@ -282,13 +288,22 @@ class EcchronosConfig:
 
         # Add a package-scoped DEBUG logger wired to FILE_DEBUG, just before <root>.
         # additivity="false" keeps ecChronos DEBUG lines out of the INFO appenders.
-        ecc_logger = (
-            f'    <logger name="{EcchronosConfig.ECCHRONOS_LOGGER}" level="DEBUG" additivity="false">\n'
-            f'        <appender-ref ref="FILE_DEBUG" />\n'
-            f'        <appender-ref ref="FILE_INFO" />\n'
-            f"    </logger>\n\n"
-        )
-        text = text.replace("    <root ", ecc_logger + "    <root ", 1)
+        loggers = ""
+        if ecchronos_debug:
+            loggers += (
+                f'    <logger name="{EcchronosConfig.ECCHRONOS_LOGGER}" level="DEBUG" additivity="false">\n'
+                f'        <appender-ref ref="FILE_DEBUG" />\n'
+                f'        <appender-ref ref="FILE_INFO" />\n'
+                f"    </logger>\n\n"
+            )
+        # Extra loggers (e.g. driver topology handling) go to the debug file only.
+        for name in extra_loggers:
+            loggers += (
+                f'    <logger name="{name}" level="DEBUG" additivity="false">\n'
+                f'        <appender-ref ref="FILE_DEBUG" />\n'
+                f"    </logger>\n\n"
+            )
+        text = text.replace("    <root ", loggers + "    <root ", 1)
 
         # Return as a single-element list; write_tmp writelines() this verbatim, preserving
         # the full document (including the closing </configuration> tag).

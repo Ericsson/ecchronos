@@ -668,6 +668,19 @@ class CassandraCluster:
                     result.stderr.strip(),
                 )
 
+    def collect_node_logs_to_agent_logs(self, label):
+        """Best-effort copy of every Cassandra node's logs into <agent logs dir>/cassandra-nodes/<label>.
+
+        The agent logs directory is already uploaded as a CI artifact on failure, so this makes the
+        Cassandra side (e.g. topology/decommission handling) available next to ecchronos.log.
+        Never raises.
+        """
+        try:
+            destination = os.path.join(global_vars.HOST_LOGS_PATH, "cassandra-nodes", label)
+            self.collect_node_logs(destination)
+        except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-except
+            logger.warning("Could not collect Cassandra node logs (%s): %s", label, exc)
+
     def stop_cluster(self):
         # Tear down using the same compose command prefix the wrapper used for 'up'
         # (carries the correct -f/project so 'down' targets the images/volumes that
@@ -782,6 +795,9 @@ class CassandraCluster:
                         "nodetool -u cassandra -pw cassandra decommission",
                     ]
                 subprocess.run(command, capture_output=True, text=True, check=True)
+                # Keep the logs from the decommission (all nodes, incl. the leaving one) before the
+                # extra node container and its data are removed.
+                self.collect_node_logs_to_agent_logs("after-decommission")
                 subprocess.run(["docker", "stop", self._extra_node], capture_output=True, text=True, check=True)
                 subprocess.run(["docker", "rm", self._extra_node], capture_output=True, text=True, check=True)
                 subprocess.run(

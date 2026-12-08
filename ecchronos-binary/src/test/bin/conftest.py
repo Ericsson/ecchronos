@@ -195,6 +195,8 @@ def install_cassandra_cluster():
         yield cassandra_cluster
     finally:
         try:
+            # Keep Cassandra logs next to the agent logs (uploaded as CI artifact on failure)
+            cassandra_cluster.collect_node_logs_to_agent_logs("final")
             # Stop and remove extra node first
             cassandra_cluster.stop_extra_node()
             cassandra_cluster.stop_cluster()

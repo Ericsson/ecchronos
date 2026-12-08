@@ -143,7 +143,8 @@ public final class RetrySchedulerService implements DisposableBean
     private void retryConnectionForNode(final Node node)
     {
         UUID nodeId = node.getHostId();
-        LOG.warn("Node {} is unavailable. Will retry to connect.", nodeId);
+        LOG.warn("Node {} is unavailable. Will retry to connect. Driver view: endPoint={}, state={}",
+                nodeId, node.getEndPoint(), node.getState());
         for (int attempt = 1; attempt <= retryBackoffStrategy.getMaxAttempts(); attempt++)
         {
             if (tryReconnectToNode(node, nodeId, attempt))
