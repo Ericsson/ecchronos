@@ -16,6 +16,7 @@
 
 import pytest
 import logging
+from ecc_config import EcchronosConfig
 from conftest import (
     run_ecctool_state_nodes,
     run_ecctool_schedules,
@@ -27,6 +28,14 @@ from conftest import (
 logger = logging.getLogger(__name__)
 
 DEFAULT_WAIT_TIME_IN_SECS = 120
+
+# Diagnostics for topology changes that ecChronos does not pick up (e.g. a missing onRemove on
+# Cassandra 6.0): driver DEBUG for control-connection events and node metadata handling
+# (written to ecc.debug.log).
+DRIVER_DEBUG_LOGGERS = [
+    "com.datastax.oss.driver.internal.core.control",
+    "com.datastax.oss.driver.internal.core.metadata",
+]
 
 # Max time to wait for ecChronos's view to catch up with a topology change.
 # Only delays a failing run, not a passing one.
@@ -40,7 +49,10 @@ def test_install_cassandra_cluster(install_cassandra_cluster):
 
 @pytest.mark.dependency(name="test_install_ecchronos", depends=["test_install_cassandra_cluster"])
 def test_install_ecchronos(install_cassandra_cluster, test_environment):
-    test_environment.start_ecchronos(cassandra_network=install_cassandra_cluster.network)
+    test_environment.start_ecchronos(
+        cassandra_network=install_cassandra_cluster.network,
+        ecchronos_config=EcchronosConfig(debug_loggers=DRIVER_DEBUG_LOGGERS),
+    )
     test_environment.wait_for_ecchronos_ready()
     out = wait_for_ecctool_row_count(run_ecctool_state_nodes, 4, timeout_in_secs=ECCHRONOS_CONVERGE_TIMEOUT_IN_SECS)
     assert_nodes_size_is_equal(out, 4)
