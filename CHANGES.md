@@ -2,6 +2,7 @@
 
 ## Version 1.1.4
 
+* Reject a repair `interval` of 0 or less in `ecc.yml` and `schedule.yml`, instead of repairing the table continuously. Use `enabled: false` to disable repair of a table - Issue #2029
 * Run the tests on JDK 25 and Cassandra 6.0 in CI. JDK 25 runs the unit tests and the Standalone, Topology, Jolokia Python and Jolokia Python PEM integration suites against Cassandra 6.0, and the same integration suites run on JDK 21 against Cassandra 5.0. `scripts/run-ci.sh` gets the option `--cassandra` to run the suites against another Cassandra version. Cassandra 6.0 is only tested with this subset and with an alpha version, see COMPATIBILITY.md - PR #2037
 * Fix the test cluster for Cassandra 6.0: ecChronos ignores the `system_metrics` keyspace in the schema refresh, and the test image sets the authenticator and the authorizer in the nested format Cassandra 5 and later write, whether or not `class_name` is followed by a space - PR #2037
 * Validate the `connection.threadPool` settings in `ecc.yml` when the configuration is loaded. An invalid `corePoolSize`, `maxPoolSize` (below 1 or below `corePoolSize`) or `keepAliveSeconds`, or an explicit null, now fails with a message that names the property and the value, instead of crashing startup later with an empty `IllegalArgumentException`. A `queueCapacity` of zero or less still disables queueing, which is now documented in `ecc.yml` - Issue #1993

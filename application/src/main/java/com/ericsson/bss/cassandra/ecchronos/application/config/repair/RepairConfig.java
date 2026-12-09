@@ -332,6 +332,17 @@ public class RepairConfig
         long warningIntervalSeconds = myAlarm.getWarningInverval().getInterval(TimeUnit.SECONDS);
         long initialDelaySeconds = myInitialDelay.getInterval(TimeUnit.SECONDS);
 
+        if (repairIntervalSeconds <= 0)
+        {
+            throw new IllegalArgumentException(String.format("""
+                %s repair interval must be greater than 0.\
+                 Current repair interval: %d seconds.\
+                 To disable repair of a table, use 'enabled: false'\
+                """,
+                    repairConfigType,
+                    repairIntervalSeconds));
+        }
+
         if (repairIntervalSeconds >= warningIntervalSeconds)
         {
             throw new IllegalArgumentException(String.format("""
