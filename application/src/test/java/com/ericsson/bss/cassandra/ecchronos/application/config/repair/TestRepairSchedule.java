@@ -16,6 +16,7 @@ package com.ericsson.bss.cassandra.ecchronos.application.config.repair;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 
 import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
@@ -82,6 +83,60 @@ public class TestRepairSchedule
         assertThat(schedule.getRepairConfigurations("ks1", "tb2")).containsExactly(ks1tb2);
         assertThat(schedule.getRepairConfigurations("ks2", "tb1")).containsExactly(ks2tb1);
         assertThat(schedule.getRepairConfigurations("ks2", "tb2")).containsExactly(RepairConfiguration.DISABLED);
+    }
+
+    @Test
+    public void testZeroIntervalInTableScheduleIsRejected()
+    {
+        String yaml = scheduleWithTable("interval:\n          time: 0\n          unit: days");
+
+        assertThatThrownBy(() -> new YAMLMapper().readValue(yaml, RepairSchedule.class))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Schedule \"ks1\".\"tb1\"")
+                .hasMessageContaining("repair interval")
+                .hasMessageContaining("enabled: false");
+    }
+
+    @Test
+    public void testNegativeIntervalInTableScheduleIsRejected()
+    {
+        String yaml = scheduleWithTable("interval:\n          time: -1\n          unit: days");
+
+        assertThatThrownBy(() -> new YAMLMapper().readValue(yaml, RepairSchedule.class))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Schedule \"ks1\".\"tb1\"")
+                .hasMessageContaining("enabled: false");
+    }
+
+    @Test
+    public void testSmallestValidIntervalInTableScheduleIsAccepted()
+    {
+        String yaml = scheduleWithTable("interval:\n          time: 1\n          unit: seconds");
+
+        RepairSchedule schedule = new YAMLMapper().readValue(yaml, RepairSchedule.class);
+
+        assertThat(schedule.getRepairConfigurations("ks1", "tb1"))
+                .singleElement()
+                .satisfies(config -> assertThat(config.getRepairIntervalInMs()).isEqualTo(1000L));
+    }
+
+    @Test
+    public void testDisabledTableStillDisablesRepair()
+    {
+        String yaml = scheduleWithTable("enabled: false");
+
+        RepairSchedule schedule = new YAMLMapper().readValue(yaml, RepairSchedule.class);
+
+        assertThat(schedule.getRepairConfigurations("ks1", "tb1")).containsExactly(RepairConfiguration.DISABLED);
+    }
+
+    private static String scheduleWithTable(final String tableSettings)
+    {
+        return "keyspaces:\n"
+                + "  - name: ks1\n"
+                + "    tables:\n"
+                + "      - name: tb1\n"
+                + "        " + tableSettings + "\n";
     }
 
     @Test

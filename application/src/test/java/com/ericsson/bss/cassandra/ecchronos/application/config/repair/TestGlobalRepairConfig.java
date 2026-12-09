@@ -15,6 +15,8 @@
 package com.ericsson.bss.cassandra.ecchronos.application.config.repair;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
@@ -136,6 +138,52 @@ public class TestGlobalRepairConfig
         assertThat(myLogAppender.list)
                 .noneMatch(e -> e.getFormattedMessage().contains("initial_delay")
                         && e.getFormattedMessage().contains("repair_interval"));
+    }
+
+    @Test
+    public void testZeroRepairIntervalIsRejected()
+    {
+        GlobalRepairConfig config = new GlobalRepairConfig();
+        config.setRepairInterval(new Interval(0, TimeUnit.DAYS));
+
+        assertThatThrownBy(() -> config.validate("Global"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Global")
+                .hasMessageContaining("repair interval")
+                .hasMessageContaining("enabled: false");
+    }
+
+    @Test
+    public void testNegativeRepairIntervalIsRejected()
+    {
+        GlobalRepairConfig config = new GlobalRepairConfig();
+        config.setRepairInterval(new Interval(-1, TimeUnit.DAYS));
+
+        assertThatThrownBy(() -> config.validate("Global"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("repair interval")
+                .hasMessageContaining("enabled: false");
+    }
+
+    @Test
+    public void testZeroRepairIntervalFromYamlIsRejected()
+    {
+        GlobalRepairConfig config = new YAMLMapper().readValue("interval:\n  time: 0\n  unit: days",
+                GlobalRepairConfig.class);
+
+        assertThatThrownBy(() -> config.validate("Global"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("enabled: false");
+    }
+
+    @Test
+    public void testSmallestValidRepairIntervalIsAccepted()
+    {
+        GlobalRepairConfig config = new GlobalRepairConfig();
+        config.setRepairInterval(new Interval(1, TimeUnit.SECONDS));
+
+        assertThatCode(() -> config.validate("Global")).doesNotThrowAnyException();
+        assertThat(config.asRepairConfiguration().getRepairIntervalInMs()).isEqualTo(1000L);
     }
 
     @Test
