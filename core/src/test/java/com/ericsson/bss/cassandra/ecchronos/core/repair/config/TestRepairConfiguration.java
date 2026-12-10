@@ -19,6 +19,8 @@ import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 import nl.jqno.equalsverifier.EqualsVerifier;
 import org.junit.Test;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -391,5 +393,82 @@ public class TestRepairConfiguration
 
         assertThat(base.getDataCenters()).containsExactly("dc1");
         assertThat(base.getRandomDataCenters()).isEmpty();
+    }
+
+    @Test
+    public void testCopyKeepsTargetRepairSizeAndIgnoreTwcsTables()
+    {
+        RepairConfiguration original = RepairConfiguration.newBuilder()
+                .withTargetRepairSizeInBytes(1024L)
+                .withIgnoreTWCSTables(true)
+                .withRepairInterval(3, TimeUnit.DAYS)
+                .build();
+
+        RepairConfiguration copy = RepairConfiguration.newBuilder(original).build();
+
+        assertThat(copy.getTargetRepairSizeInBytes()).isEqualTo(1024L);
+        assertThat(copy.getIgnoreTWCSTables()).isTrue();
+        assertThat(copy.getRepairIntervalInMs()).isEqualTo(TimeUnit.DAYS.toMillis(3));
+    }
+
+    @Test
+    public void testCopyWithDataCentersEqualsOriginal()
+    {
+        RepairConfiguration original = nonDefaultBuilder().withDataCenters(List.of("dc1", "dc2")).build();
+
+        assertThat(RepairConfiguration.newBuilder(original).build()).isEqualTo(original);
+    }
+
+    @Test
+    public void testCopyWithRandomDataCentersEqualsOriginal()
+    {
+        RepairConfiguration original = nonDefaultBuilder().withRandomDataCenters(2).build();
+
+        assertThat(RepairConfiguration.newBuilder(original).build()).isEqualTo(original);
+    }
+
+    /**
+     * Guards the copy test above: every field of {@link RepairConfiguration} must be set to a non-default value by at
+     * least one of the configurations used there. Otherwise a new field that is missing from the copy constructor
+     * would go unnoticed, as the default value of the copy would equal the value of the original.
+     */
+    @Test
+    public void testCopyTestsSetEveryFieldToNonDefaultValue() throws IllegalAccessException
+    {
+        RepairConfiguration withDataCenters = nonDefaultBuilder().withDataCenters(List.of("dc1")).build();
+        RepairConfiguration withRandomDataCenters = nonDefaultBuilder().withRandomDataCenters(2).build();
+
+        for (Field field : RepairConfiguration.class.getDeclaredFields())
+        {
+            // RepairParallelism has a single value, so there is no non-default value to set.
+            if (Modifier.isStatic(field.getModifiers()) || field.getName().equals("myRepairParallelism"))
+            {
+                continue;
+            }
+            field.setAccessible(true);
+            Object defaultValue = field.get(RepairConfiguration.DEFAULT);
+            assertThat(field.get(withDataCenters).equals(defaultValue)
+                    && field.get(withRandomDataCenters).equals(defaultValue))
+                    .as("Field %s has its default value in the copy tests, set it in nonDefaultBuilder()",
+                            field.getName())
+                    .isFalse();
+        }
+    }
+
+    private static RepairConfiguration.Builder nonDefaultBuilder()
+    {
+        return RepairConfiguration.newBuilder()
+                .withParallelism(RepairParallelism.PARALLEL)
+                .withRepairType(RepairType.INCREMENTAL)
+                .withRepairInterval(3, TimeUnit.DAYS)
+                .withInitialDelay(5, TimeUnit.HOURS)
+                .withHistoryLookbackIntervals(7)
+                .withRepairUnwindRatio(0.5d)
+                .withTargetRepairSizeInBytes(1024L)
+                .withRepairWarningTime(4, TimeUnit.DAYS)
+                .withRepairErrorTime(5, TimeUnit.DAYS)
+                .withIgnoreTWCSTables(true)
+                .withBackoff(10, TimeUnit.MINUTES)
+                .withPriorityGranularityUnit(TimeUnit.MINUTES);
     }
 }
