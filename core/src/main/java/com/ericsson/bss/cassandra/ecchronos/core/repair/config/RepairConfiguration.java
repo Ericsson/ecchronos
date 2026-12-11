@@ -294,6 +294,7 @@ public final class RepairConfiguration
                         + "error=%dms,"
                         + "parallelism=%s,"
                         + "unwindRatio=%.2f,"
+                        + "targetRepairSize=%d,"
                         + "ignoreTWCS=%b,"
                         + "backoff=%dms,"
                         + "repairType=%s,"
@@ -307,6 +308,7 @@ public final class RepairConfiguration
                 myRepairErrorTimeInMs,
                 myRepairParallelism,
                 myRepairUnwindRatio,
+                myTargetRepairSizeInBytes,
                 myIgnoreTWCSTables,
                 myBackoffInMs,
                 myRepairType,
@@ -397,6 +399,8 @@ public final class RepairConfiguration
             myRepairWarningTimeInMs = from.getRepairWarningTimeInMs();
             myRepairErrorTimeInMs = from.getRepairErrorTimeInMs();
             myRepairUnwindRatio = from.getRepairUnwindRatio();
+            myTargetRepairSizeInBytes = from.getTargetRepairSizeInBytes();
+            myIgnoreTWCSTables = from.getIgnoreTWCSTables();
             myBackoffInMs = from.getBackoffInMs();
             myPriorityGranularityUnit = from.getPriorityGranularityUnit();
             myHistoryLookbackIntervals = from.getHistoryLookbackIntervals();
