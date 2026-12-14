@@ -177,7 +177,7 @@
         <io.fabric8.docker-maven-plugin.version>0.49.0</io.fabric8.docker-maven-plugin.version>
         <io.github.git-commit-id.git-commit-id-maven-plugin.version>10.0.2</io.github.git-commit-id.git-commit-id-maven-plugin.version>
 
-        <jolokia.adapter.version>2.6.5</jolokia.adapter.version>
+        <jolokia.adapter.version>2.7.0</jolokia.adapter.version>
 
         <!-- Test defaults -->
         <skipTests>false</skipTests>
