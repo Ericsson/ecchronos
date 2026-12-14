@@ -75,7 +75,7 @@ add_suite() { SUITE_NAME["$1"]="$2"; SUITE_GOALS["$1"]="$3"; }
 PYTHON_UNIT_MARKER="@pytest"
 add_suite python-unit              "Python unit tests"                            "$PYTHON_UNIT_MARKER"
 
-add_suite unit                     "Unit tests"                                   'test jacoco:report'
+add_suite unit                     "Unit tests"                                   'test'
 add_suite style                    "Style check"                                  'test-compile com.mycila:license-maven-plugin:check pmd:pmd pmd:cpd pmd:check pmd:cpd-check javadoc:jar'
 add_suite it-standalone-41         "Standalone integration 4.1"                   'verify -P standalone-integration-tests -Dit.cassandra.version=4.1 -DskipUTs'
 add_suite it-standalone-50         "Standalone integration 5.0"                   'verify -P standalone-integration-tests -Dit.cassandra.version=5.0 -DskipUTs'
