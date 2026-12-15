@@ -124,7 +124,7 @@ jobs:
         with:
           version: '2.31.0'
 
-      - run: mvn test jacoco:report -Djava.version=17 -B
+      - run: mvn test -Djava.version=17 -B
         id: tests
 
       - name: Diagnose OOM kills

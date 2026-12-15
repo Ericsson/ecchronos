@@ -163,7 +163,7 @@ jobs:
           version: '2.31.0'
 
       # net.bytebuddy.experimental=true lets Mockito/ByteBuddy run on newer JDKs (21, 25).
-      - run: mvn test jacoco:report -Djava.version=$JAVA_VERSION $CASSANDRA_FLAG -Dnet.bytebuddy.experimental=true -B
+      - run: mvn test -Djava.version=$JAVA_VERSION $CASSANDRA_FLAG -Dnet.bytebuddy.experimental=true -B
         id: tests
         env:
           JAVA_VERSION: ${{ matrix.java }}
