@@ -1,5 +1,7 @@
 # Changes
 
+## Version 1.1.5
+
 ## Version 1.1.4
 
 * Reject a repair `interval` of 0 or less in `ecc.yml` and `schedule.yml`, instead of repairing the table continuously. Use `enabled: false` to disable repair of a table - Issue #2029
