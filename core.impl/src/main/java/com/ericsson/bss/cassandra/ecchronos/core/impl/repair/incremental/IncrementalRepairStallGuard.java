@@ -17,7 +17,7 @@ package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.incremental;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.metrics.CassandraMetrics;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.fm.RepairFaultReporter;
-import com.google.common.annotations.VisibleForTesting;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;

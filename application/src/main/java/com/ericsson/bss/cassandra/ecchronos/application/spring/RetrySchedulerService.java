@@ -22,7 +22,7 @@ import com.ericsson.bss.cassandra.ecchronos.connection.DistributedJmxConnectionP
 import com.ericsson.bss.cassandra.ecchronos.connection.DistributedNativeConnectionProvider;
 import com.ericsson.bss.cassandra.ecchronos.data.sync.EccNodesSync;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.sync.NodeStatus;
-import com.google.common.annotations.VisibleForTesting;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 import jakarta.annotation.PostConstruct;
 import java.util.ArrayList;
 import java.util.List;

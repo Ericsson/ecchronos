@@ -50,6 +50,7 @@ import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.EcChronosException;
 
+import java.util.ArrayList;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.HashSet;
@@ -318,7 +319,8 @@ public class ITOnDemandRepairJob extends TestBase
                 System.currentTimeMillis(), repairedSince,
                 repairEntry -> fullyRepaired(repairEntry) && expectedRepairedCopy.remove(repairEntry.getRange()));
 
-        List<RepairEntry> repairEntries = Lists.newArrayList(repairEntryIterator);
+        List<RepairEntry> repairEntries = new ArrayList<>();
+        repairEntryIterator.forEachRemaining(repairEntries::add);
 
         Set<LongTokenRange> actuallyRepaired = repairEntries.stream()
                 .map(RepairEntry::getRange)

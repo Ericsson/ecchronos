@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.scheduler;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.concurrent.NamedThreadFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OnDemandRepairJob;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OnDemandStatus;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OngoingJob;
@@ -21,8 +22,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.ScheduleManager;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
-import com.google.common.collect.ImmutableSet;
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -51,7 +50,7 @@ public final class OnDemandJobPoller implements Closeable
     private final Runnable myRemoveFinishedJobs;
 
     private final ScheduledExecutorService myExecutor = Executors.newSingleThreadScheduledExecutor(
-            new ThreadFactoryBuilder().setNameFormat("OngoingJobsScheduler-%d").build());
+            new NamedThreadFactory("OngoingJobsScheduler-%d"));
 
     private OnDemandJobPoller(final Builder builder)
     {
@@ -133,7 +132,7 @@ public final class OnDemandJobPoller implements Closeable
 
     private boolean isAlreadyCompleted(final OngoingJob ongoingJob)
     {
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokens = ongoingJob.getTokens();
+        Map<LongTokenRange, Set<DriverNode>> tokens = ongoingJob.getTokens();
         Set<LongTokenRange> repairedTokens = ongoingJob.getRepairedTokens();
         return tokens != null && !tokens.isEmpty()
                 && repairedTokens != null && repairedTokens.containsAll(tokens.keySet());

@@ -20,10 +20,10 @@ import com.datastax.oss.driver.api.core.cql.BoundStatement;
 import com.datastax.oss.driver.api.core.cql.ResultSet;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metadata.NodeStateListenerBase;
-import com.google.common.base.Preconditions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Objects;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -69,7 +69,7 @@ public final class IpTranslator extends NodeStateListenerBase
             return;
         }
 
-        mySession = Preconditions.checkNotNull(session, "Session cannot be null");
+        mySession = Objects.requireNonNull(session, "Session cannot be null");
 
         mySelectStatement = mySession.prepare(selectFrom(KEYSPACE_NAME, TABLE_NAME)
             .columns(COLUMN_EXTERNAL_ADDRESS, COLUMN_INTERNAL_ADDRESS)

@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.scheduler;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.concurrent.NamedThreadFactory;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.locks.RepairLockType;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.metrics.CassandraMetrics;
@@ -33,7 +34,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairPolicy;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableStorageStates;
 import com.ericsson.bss.cassandra.ecchronos.data.repairhistory.RepairHistoryService;
 import com.ericsson.bss.cassandra.ecchronos.fm.RepairFaultReporter;
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import java.io.Closeable;
 
 import java.util.Collections;
@@ -95,7 +95,7 @@ public final class RepairSchedulerImpl implements RepairScheduler, Closeable
     private RepairSchedulerImpl(final Builder builder)
     {
         myExecutor = Executors.newSingleThreadScheduledExecutor(
-                new ThreadFactoryBuilder().setNameFormat("RepairScheduler-%d").build());
+                new NamedThreadFactory("RepairScheduler-%d"));
         myScheduleManager = builder.myScheduleManager;
         myJobFactory = ScheduledRepairJobFactory.builder()
                 .withTableRepairMetrics(builder.myTableRepairMetrics)

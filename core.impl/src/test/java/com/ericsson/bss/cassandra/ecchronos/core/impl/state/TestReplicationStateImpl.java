@@ -25,16 +25,20 @@ import com.ericsson.bss.cassandra.ecchronos.core.metadata.NodeResolver;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
-import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.HashSet;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.util.Set;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,6 +46,7 @@ import java.util.UUID;
 
 import static com.ericsson.bss.cassandra.ecchronos.core.impl.table.MockTableReferenceFactory.tableReference;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
@@ -125,19 +130,73 @@ public class TestReplicationStateImpl
 
         TokenRange tokenRange = TokenUtil.getRange(1, 2);
 
-        doReturn(Sets.newHashSet(tokenRange)).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica1));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2, mockReplica3)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(tokenRange))).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica1));
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2, mockReplica3))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(tokenRange));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
 
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRangeToReplicas = replicationState.getTokenRangeToReplicas(
+        Map<LongTokenRange, Set<DriverNode>> tokenRangeToReplicas = replicationState.getTokenRangeToReplicas(
                 tableReference, mockReplica1);
 
         assertThat(tokenRangeToReplicas.keySet()).containsExactlyInAnyOrder(range1);
         assertThat(tokenRangeToReplicas.get(range1)).containsExactlyInAnyOrder(mockNode1, mockNode2, mockNode3);
 
         assertThat(replicationState.getNodes(tableReference, range1, mockReplica1)).isSameAs(tokenRangeToReplicas.get(range1));
+    }
+
+    @Test
+    public void testTokenRangesAndReplicasKeepTheOrderOfTheTokenMap() throws Exception
+    {
+        TableReference tableReference = tableReference("ks", "tb");
+        // Not in the order of the tokens, and of different widths. The hash of a range is 31 * start + end, so the order
+        // of a hash map of these is not the one they have here.
+        long[][] bounds = {{40, 43}, {10, 12}, {90, 95}, {30, 31}, {70, 78}, {20, 29}, {80, 81}, {50, 57}, {60, 62}, {0, 3}};
+        Set<TokenRange> tokenRanges = new LinkedHashSet<>();
+        List<LongTokenRange> expectedRanges = new ArrayList<>();
+        for (long[] bound : bounds)
+        {
+            tokenRanges.add(TokenUtil.getRange(bound[0], bound[1]));
+            expectedRanges.add(new LongTokenRange(bound[0], bound[1]));
+            doReturn(new LinkedHashSet<>(Arrays.asList(mockReplica3, mockReplica1, mockReplica4, mockReplica2)))
+                    .when(mockTokenMap).getReplicas(eq("ks"), eq(TokenUtil.getRange(bound[0], bound[1])));
+        }
+        doReturn(tokenRanges).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica1));
+
+        ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
+        Map<LongTokenRange, Set<DriverNode>> tokenRangeToReplicas = replicationState.getTokenRangeToReplicas(
+                tableReference, mockReplica1);
+
+        assertThat(tokenRangeToReplicas.keySet()).containsExactlyElementsOf(expectedRanges);
+        for (Set<DriverNode> replicas : tokenRangeToReplicas.values())
+        {
+            assertThat(replicas).containsExactly(mockNode3, mockNode1, mockNode4, mockNode2);
+        }
+    }
+
+    @Test
+    public void testWhatTheReplicationStateReturnsCanNotBeChanged() throws Exception
+    {
+        LongTokenRange range = new LongTokenRange(1, 2);
+        TableReference tableReference = tableReference("ks", "tb");
+        TokenRange tokenRange = TokenUtil.getRange(1, 2);
+        doReturn(new HashSet<>(Arrays.asList(tokenRange))).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica1));
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2))).when(mockTokenMap)
+                .getReplicas(eq("ks"), eq(tokenRange));
+        ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
+
+        Map<LongTokenRange, Set<DriverNode>> tokenRangeToReplicas = replicationState.getTokenRangeToReplicas(
+                tableReference, mockReplica1);
+
+        assertThatThrownBy(() -> tokenRangeToReplicas.put(new LongTokenRange(2, 3), Set.of()))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(tokenRangeToReplicas::clear).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> tokenRangeToReplicas.get(range).add(mockNode3))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> replicationState.getReplicas(tableReference, mockReplica1).add(mockNode3))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> replicationState.getNodes(tableReference, range, mockReplica1).clear())
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test
@@ -150,14 +209,14 @@ public class TestReplicationStateImpl
         TokenRange tokenRange1 = TokenUtil.getRange(1, 2);
         TokenRange tokenRange2 = TokenUtil.getRange(2, 3);
 
-        doReturn(Sets.newHashSet(tokenRange1, tokenRange2)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(tokenRange1, tokenRange2))).when(mockTokenMap)
                 .getTokenRanges(eq("ks"), eq(mockReplica1));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2)).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange1));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica3)).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange2));
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2))).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange1));
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica3))).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange2));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
 
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRangeToReplicas = replicationState.getTokenRangeToReplicas(
+        Map<LongTokenRange, Set<DriverNode>> tokenRangeToReplicas = replicationState.getTokenRangeToReplicas(
                 tableReference, mockReplica1);
 
         assertThat(tokenRangeToReplicas.keySet()).containsExactlyInAnyOrder(range1, range2);
@@ -176,14 +235,14 @@ public class TestReplicationStateImpl
         TokenRange tokenRange1 = TokenUtil.getRange(1, 2);
         TokenRange tokenRange2 = TokenUtil.getRange(2, 3);
 
-        doReturn(Sets.newHashSet(tokenRange1, tokenRange2)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(tokenRange1, tokenRange2))).when(mockTokenMap)
                 .getTokenRanges(eq("ks"), eq(mockReplica1));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2)).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange1));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica3)).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange2));
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2))).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange1));
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica3))).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange2));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
 
-        ImmutableSet<DriverNode> replicas = replicationState.getReplicas(tableReference, mockReplica1);
+        Set<DriverNode> replicas = replicationState.getReplicas(tableReference, mockReplica1);
 
         assertThat(replicas).containsExactlyInAnyOrder(mockNode1, mockNode2, mockNode3);
     }
@@ -198,14 +257,14 @@ public class TestReplicationStateImpl
         TokenRange tokenRange1 = TokenUtil.getRange(1, 2);
         TokenRange tokenRange2 = TokenUtil.getRange(2, 3);
 
-        doReturn(Sets.newHashSet(tokenRange1, tokenRange2)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(tokenRange1, tokenRange2))).when(mockTokenMap)
                 .getTokenRanges(eq("ks"), eq(mockReplica1));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2)).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange1));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2)).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange2));
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2))).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange1));
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2))).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange2));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
 
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRangeToReplicas = replicationState.getTokenRangeToReplicas(
+        Map<LongTokenRange, Set<DriverNode>> tokenRangeToReplicas = replicationState.getTokenRangeToReplicas(
                 tableReference, mockReplica1);
 
         assertThat(tokenRangeToReplicas.keySet()).containsExactlyInAnyOrder(range1, range2);
@@ -224,13 +283,13 @@ public class TestReplicationStateImpl
 
         TokenRange tokenRange = TokenUtil.getRange(1, 2);
 
-        doReturn(Sets.newHashSet(tokenRange)).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica1));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2, mockReplica3)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(tokenRange))).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica1));
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2, mockReplica3))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(tokenRange));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
 
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRangeToReplicas = replicationState.getTokenRangeToReplicas(
+        Map<LongTokenRange, Set<DriverNode>> tokenRangeToReplicas = replicationState.getTokenRangeToReplicas(
                 tableReference, mockReplica1);
 
         assertThat(tokenRangeToReplicas.keySet()).containsExactlyInAnyOrder(range1);
@@ -249,13 +308,13 @@ public class TestReplicationStateImpl
 
         TokenRange tokenRange = TokenUtil.getRange(1, 5);
 
-        doReturn(Sets.newHashSet(tokenRange)).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica1));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2, mockReplica3)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(tokenRange))).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica1));
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2, mockReplica3))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(tokenRange));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
 
-        ImmutableSet<DriverNode> nodes = replicationState.getNodes(tableReference, subRange, mockReplica1);
+        Set<DriverNode> nodes = replicationState.getNodes(tableReference, subRange, mockReplica1);
 
         assertThat(nodes).containsExactlyInAnyOrder(mockNode1, mockNode2, mockNode3);
     }
@@ -268,8 +327,8 @@ public class TestReplicationStateImpl
 
         TokenRange tokenRange = TokenUtil.getRange(1, 5);
 
-        doReturn(Sets.newHashSet(tokenRange)).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica1));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2, mockReplica3)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(tokenRange))).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica1));
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2, mockReplica3))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(tokenRange));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
@@ -286,11 +345,11 @@ public class TestReplicationStateImpl
         TokenRange existingRange = TokenUtil.getRange(1, 5);
         TokenRange existingRange2 = TokenUtil.getRange(5, 9);
 
-        doReturn(Sets.newHashSet(existingRange, existingRange2)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(existingRange, existingRange2))).when(mockTokenMap)
                 .getTokenRanges(eq("ks"), eq(mockReplica1));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2, mockReplica3)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2, mockReplica3))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(existingRange));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2, mockReplica3)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2, mockReplica3))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(existingRange2));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
@@ -306,13 +365,13 @@ public class TestReplicationStateImpl
 
         TokenRange tokenRange = TokenUtil.getRange(1, 5);
 
-        doReturn(Sets.newHashSet(tokenRange)).when(mockTokenMap).getTokenRanges();
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2, mockReplica3)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(tokenRange))).when(mockTokenMap).getTokenRanges();
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2, mockReplica3))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(tokenRange));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
 
-        ImmutableSet<DriverNode> nodes = replicationState.getNodesClusterWide(tableReference, subRange, mockReplica1);
+        Set<DriverNode> nodes = replicationState.getNodesClusterWide(tableReference, subRange, mockReplica1);
 
         assertThat(nodes).containsExactlyInAnyOrder(mockNode1, mockNode2, mockNode3);
     }
@@ -325,8 +384,8 @@ public class TestReplicationStateImpl
 
         TokenRange tokenRange = TokenUtil.getRange(1, 5);
 
-        doReturn(Sets.newHashSet(tokenRange)).when(mockTokenMap).getTokenRanges();
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2, mockReplica3)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(tokenRange))).when(mockTokenMap).getTokenRanges();
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2, mockReplica3))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(tokenRange));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
@@ -343,11 +402,11 @@ public class TestReplicationStateImpl
         TokenRange existingRange = TokenUtil.getRange(1, 5);
         TokenRange existingRange2 = TokenUtil.getRange(5, 9);
 
-        doReturn(Sets.newHashSet(existingRange, existingRange2)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(existingRange, existingRange2))).when(mockTokenMap)
                 .getTokenRanges();
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2, mockReplica3)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2, mockReplica3))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(existingRange));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2, mockReplica3)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2, mockReplica3))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(existingRange2));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
@@ -369,20 +428,20 @@ public class TestReplicationStateImpl
         TokenRange tokenRange3 = TokenUtil.getRange(3, 4);
         TokenRange tokenRange4 = TokenUtil.getRange(4, 5);
 
-        doReturn(Sets.newHashSet(tokenRange1, tokenRange2, tokenRange3, tokenRange4)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(tokenRange1, tokenRange2, tokenRange3, tokenRange4))).when(mockTokenMap)
                 .getTokenRanges();
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2, mockReplica3)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2, mockReplica3))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(tokenRange1));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2, mockReplica3)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2, mockReplica3))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(tokenRange2));
-        doReturn(Sets.newHashSet(mockReplica2, mockReplica3, mockReplica4)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(mockReplica2, mockReplica3, mockReplica4))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(tokenRange3));
-        doReturn(Sets.newHashSet(mockReplica2, mockReplica3, mockReplica4)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(mockReplica2, mockReplica3, mockReplica4))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(tokenRange4));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
 
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRanges = replicationState.getTokenRanges(tableReference, mockReplica1);
+        Map<LongTokenRange, Set<DriverNode>> tokenRanges = replicationState.getTokenRanges(tableReference, mockReplica1);
 
         assertThat(tokenRanges.keySet()).containsExactlyInAnyOrder(range1, range2, range3, range4);
         assertThat(tokenRanges.get(range1)).containsExactlyInAnyOrder(mockNode1, mockNode2, mockNode3);
@@ -399,13 +458,13 @@ public class TestReplicationStateImpl
 
         TokenRange tokenRange = TokenUtil.getRange(1, 2);
 
-        doReturn(Sets.newHashSet(tokenRange)).when(mockTokenMap).getTokenRanges();
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2, mockReplica3)).when(mockTokenMap)
+        doReturn(new HashSet<>(Arrays.asList(tokenRange))).when(mockTokenMap).getTokenRanges();
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2, mockReplica3))).when(mockTokenMap)
                 .getReplicas(eq("ks"), eq(tokenRange));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
 
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRanges = replicationState.getTokenRanges(tableReference, mockReplica1);
+        Map<LongTokenRange, Set<DriverNode>> tokenRanges = replicationState.getTokenRanges(tableReference, mockReplica1);
 
         assertThat(tokenRanges.keySet()).containsExactlyInAnyOrder(range1);
         assertThat(tokenRanges.get(range1)).containsExactlyInAnyOrder(mockNode1, mockNode2, mockNode3);
@@ -423,17 +482,17 @@ public class TestReplicationStateImpl
         TokenRange tokenRange1 = TokenUtil.getRange(1, 2);
         TokenRange tokenRange2 = TokenUtil.getRange(3, 4);
 
-        doReturn(Sets.newHashSet(tokenRange1)).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica1));
-        doReturn(Sets.newHashSet(mockReplica1, mockReplica2)).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange1));
+        doReturn(new HashSet<>(Arrays.asList(tokenRange1))).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica1));
+        doReturn(new HashSet<>(Arrays.asList(mockReplica1, mockReplica2))).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange1));
 
-        doReturn(Sets.newHashSet(tokenRange2)).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica2));
-        doReturn(Sets.newHashSet(mockReplica2, mockReplica3)).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange2));
+        doReturn(new HashSet<>(Arrays.asList(tokenRange2))).when(mockTokenMap).getTokenRanges(eq("ks"), eq(mockReplica2));
+        doReturn(new HashSet<>(Arrays.asList(mockReplica2, mockReplica3))).when(mockTokenMap).getReplicas(eq("ks"), eq(tokenRange2));
 
         ReplicationState replicationState = new ReplicationStateImpl(mockNodeResolver, mockSession);
 
-        Map<LongTokenRange, ImmutableSet<DriverNode>> rangesNode1 = replicationState.getTokenRangeToReplicas(
+        Map<LongTokenRange, Set<DriverNode>> rangesNode1 = replicationState.getTokenRangeToReplicas(
                 tableReference, mockReplica1);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> rangesNode2 = replicationState.getTokenRangeToReplicas(
+        Map<LongTokenRange, Set<DriverNode>> rangesNode2 = replicationState.getTokenRangeToReplicas(
                 tableReference, mockReplica2);
 
         assertThat(rangesNode1.keySet()).containsExactly(range1);

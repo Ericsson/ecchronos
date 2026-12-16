@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.locks;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -23,9 +24,8 @@ import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.RepairResource;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicaRepairGroup;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableSet;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -59,7 +59,7 @@ public class TestSingleSessionRepairResourceFactory
 
     private static ReplicaRepairGroup group(final DriverNode... nodes)
     {
-        return new ReplicaRepairGroup(ImmutableSet.copyOf(nodes), ImmutableList.of(), 0L);
+        return new ReplicaRepairGroup(OrderedCollections.setOf(nodes), List.of(), 0L);
     }
 
     private static Set<String> describe(final Set<RepairResource> resources)

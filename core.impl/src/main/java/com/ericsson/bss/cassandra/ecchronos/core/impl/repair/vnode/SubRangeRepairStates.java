@@ -17,7 +17,6 @@ package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairState;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairStates;
-import com.google.common.collect.ImmutableList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -30,7 +29,7 @@ import java.util.Objects;
  */
 public final class SubRangeRepairStates implements VnodeRepairStates // CPD-OFF: builder/immutable-list boilerplate is intentionally near-identical to VnodeRepairStatesImpl; kept as separate types for clarity rather than merged
 {
-    private final ImmutableList<VnodeRepairState> myVnodeRepairStatuses;
+    private final List<VnodeRepairState> myVnodeRepairStatuses;
     private static final float DEFAULT_LOAD_FACTOR = 0.75f;
 
     private SubRangeRepairStates(final SubRangeRepairStates.Builder builder)
@@ -41,7 +40,7 @@ public final class SubRangeRepairStates implements VnodeRepairStates // CPD-OFF:
         List<VnodeRepairState> summarizedVnodes = VnodeRepairStateSummarizer.summarizePartialVnodes(baseVnodes,
                 partialVnodes);
 
-        myVnodeRepairStatuses = ImmutableList.copyOf(summarizedVnodes);
+        myVnodeRepairStatuses = List.copyOf(summarizedVnodes);
     }
 
     @Override
@@ -123,7 +122,7 @@ public final class SubRangeRepairStates implements VnodeRepairStates // CPD-OFF:
      */
     public static class Builder implements VnodeRepairStates.Builder
     {
-        private final ImmutableList<VnodeRepairState> myVnodeRepairStatesBase;
+        private final List<VnodeRepairState> myVnodeRepairStatesBase;
         private final Map<LongTokenRange, VnodeRepairState> myActualVnodeRepairStates;
 
         /**
@@ -135,12 +134,7 @@ public final class SubRangeRepairStates implements VnodeRepairStates // CPD-OFF:
         {
             int capacity = (int) (vnodeRepairStates.size() / DEFAULT_LOAD_FACTOR) + 1;
             myActualVnodeRepairStates = new HashMap<>(capacity);
-            ImmutableList.Builder<VnodeRepairState> builder = ImmutableList.builder();
-            for (VnodeRepairState vnodeRepairState : vnodeRepairStates)
-            {
-                builder.add(vnodeRepairState);
-            }
-            myVnodeRepairStatesBase = builder.build();
+            myVnodeRepairStatesBase = List.copyOf(vnodeRepairStates);
         }
 
         /**

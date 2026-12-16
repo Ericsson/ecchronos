@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.state;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import static com.ericsson.bss.cassandra.ecchronos.core.impl.table.MockTableReferenceFactory.tableReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -45,7 +46,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairStateFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairStates;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
-import com.google.common.collect.ImmutableSet;
 
 @RunWith(MockitoJUnitRunner.class)
 public class TestRepairStateImpl
@@ -202,7 +202,7 @@ public class TestRepairStateImpl
     {
         VnodeRepairState vnodeRepairState = new VnodeRepairState(
                 new LongTokenRange(1, 2),
-                ImmutableSet.of(myDriverNode),
+                OrderedCollections.setOf(myDriverNode),
                 lastRepairedAt,
                 lastRepairedAt);
         return VnodeRepairStatesImpl.newBuilder(Collections.singletonList(vnodeRepairState)).build();

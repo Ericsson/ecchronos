@@ -17,7 +17,7 @@ package com.ericsson.bss.cassandra.ecchronos.core.impl.repair;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.ScheduledJobException;
-import com.google.common.annotations.VisibleForTesting;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import static com.ericsson.bss.cassandra.ecchronos.core.impl.table.MockTableReferenceFactory.tableReference;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,7 +35,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairParallelism;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.ScheduledJobException;
-import com.google.common.collect.ImmutableSet;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -83,8 +83,8 @@ public class TestVnodeRepairTask
     public void testUnknownRangesTerminateOnlyTheSpecificNode() throws Throwable
     {
         // A token range that never receives a finished/failed notification is "unknown" at verifyRepair time.
-        Set<LongTokenRange> ranges = ImmutableSet.of(LongTokenRange.of(1, 100));
-        Set<DriverNode> replicas = ImmutableSet.of(mock(DriverNode.class));
+        Set<LongTokenRange> ranges = OrderedCollections.setOf(LongTokenRange.of(1, 100));
+        Set<DriverNode> replicas = OrderedCollections.setOf(mock(DriverNode.class));
 
         VnodeRepairTask task = new VnodeRepairTask(
                 myNode, myJmxProxyFactory, myTableReference, myRepairConfiguration, myTableRepairMetrics,

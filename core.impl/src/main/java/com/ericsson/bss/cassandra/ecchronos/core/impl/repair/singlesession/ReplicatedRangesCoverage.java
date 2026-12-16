@@ -20,7 +20,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
-import com.google.common.collect.ImmutableSet;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -105,7 +104,7 @@ public final class ReplicatedRangesCoverage
             managed.add(node.getHostId());
         }
         Set<LongTokenRange> uncovered = new HashSet<>();
-        for (Map.Entry<LongTokenRange, ImmutableSet<DriverNode>> range
+        for (Map.Entry<LongTokenRange, Set<DriverNode>> range
                 : myReplicationState.getTokenRanges(tableReference, currentNode).entrySet())
         {
             if (range.getValue().stream().noneMatch(replica -> managed.contains(replica.getId())))

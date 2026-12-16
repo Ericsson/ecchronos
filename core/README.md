@@ -115,6 +115,5 @@ com.ericsson.bss.cassandra.ecchronos.core
 | `utils-agent` | Shared enums and exceptions |
 | Cassandra Java Driver | `Node`, `TokenRange`, driver metadata |
 | Micrometer | Metrics gauge registration |
-| Guava | `ImmutableSet`, `ImmutableList` |
 | Caffeine | Caching annotations |
 | Jakarta Validation | Bean validation (`@NotNull`, etc.) |

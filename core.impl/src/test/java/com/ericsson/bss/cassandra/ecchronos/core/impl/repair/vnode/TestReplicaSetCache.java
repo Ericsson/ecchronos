@@ -14,14 +14,15 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
-import com.google.common.collect.ImmutableSet;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -52,11 +53,11 @@ public class TestReplicaSetCache
     @Test
     public void testInternReturnsSameInstance()
     {
-        ImmutableSet<DriverNode> set1 = ImmutableSet.of(mockNode1, mockNode2);
-        ImmutableSet<DriverNode> set2 = ImmutableSet.of(mockNode1, mockNode2);
+        Set<DriverNode> set1 = OrderedCollections.setOf(mockNode1, mockNode2);
+        Set<DriverNode> set2 = OrderedCollections.setOf(mockNode1, mockNode2);
 
-        ImmutableSet<DriverNode> interned1 = cache.intern(set1);
-        ImmutableSet<DriverNode> interned2 = cache.intern(set2);
+        Set<DriverNode> interned1 = cache.intern(set1);
+        Set<DriverNode> interned2 = cache.intern(set2);
 
         assertThat(interned1).isSameAs(interned2);
     }
@@ -64,11 +65,11 @@ public class TestReplicaSetCache
     @Test
     public void testDifferentSetsReturnDifferentInstances()
     {
-        ImmutableSet<DriverNode> set1 = ImmutableSet.of(mockNode1, mockNode2);
-        ImmutableSet<DriverNode> set2 = ImmutableSet.of(mockNode1, mockNode3);
+        Set<DriverNode> set1 = OrderedCollections.setOf(mockNode1, mockNode2);
+        Set<DriverNode> set2 = OrderedCollections.setOf(mockNode1, mockNode3);
 
-        ImmutableSet<DriverNode> interned1 = cache.intern(set1);
-        ImmutableSet<DriverNode> interned2 = cache.intern(set2);
+        Set<DriverNode> interned1 = cache.intern(set1);
+        Set<DriverNode> interned2 = cache.intern(set2);
 
         assertThat(interned1).isNotSameAs(interned2);
     }
@@ -76,8 +77,8 @@ public class TestReplicaSetCache
     @Test
     public void testCacheSizeMatchesUniqueEntries()
     {
-        ImmutableSet<DriverNode> set1 = ImmutableSet.of(mockNode1, mockNode2);
-        ImmutableSet<DriverNode> set2 = ImmutableSet.of(mockNode2, mockNode3);
+        Set<DriverNode> set1 = OrderedCollections.setOf(mockNode1, mockNode2);
+        Set<DriverNode> set2 = OrderedCollections.setOf(mockNode2, mockNode3);
 
         cache.intern(set1);
         cache.intern(set1);
@@ -90,8 +91,8 @@ public class TestReplicaSetCache
     @Test
     public void testClearRemovesAllEntries()
     {
-        cache.intern(ImmutableSet.of(mockNode1));
-        cache.intern(ImmutableSet.of(mockNode2));
+        cache.intern(OrderedCollections.setOf(mockNode1));
+        cache.intern(OrderedCollections.setOf(mockNode2));
         assertThat(cache.size()).isEqualTo(2);
 
         cache.clear();
@@ -102,12 +103,12 @@ public class TestReplicaSetCache
     @Test
     public void testClearAllowsNewInstancesAfterwards()
     {
-        ImmutableSet<DriverNode> set = ImmutableSet.of(mockNode1, mockNode2);
-        ImmutableSet<DriverNode> first = cache.intern(set);
+        Set<DriverNode> set = OrderedCollections.setOf(mockNode1, mockNode2);
+        Set<DriverNode> first = cache.intern(set);
 
         cache.clear();
 
-        ImmutableSet<DriverNode> second = cache.intern(ImmutableSet.of(mockNode1, mockNode2));
+        Set<DriverNode> second = cache.intern(OrderedCollections.setOf(mockNode1, mockNode2));
         assertThat(second).isEqualTo(first);
         assertThat(second).isNotSameAs(first);
     }
@@ -118,23 +119,23 @@ public class TestReplicaSetCache
         int threadCount = 10;
         ExecutorService executor = Executors.newFixedThreadPool(threadCount);
         CountDownLatch latch = new CountDownLatch(1);
-        List<Future<ImmutableSet<DriverNode>>> futures = new ArrayList<>();
+        List<Future<Set<DriverNode>>> futures = new ArrayList<>();
 
         for (int i = 0; i < threadCount; i++)
         {
             futures.add(executor.submit(() ->
             {
                 latch.await();
-                return cache.intern(ImmutableSet.of(mockNode1, mockNode2, mockNode3));
+                return cache.intern(OrderedCollections.setOf(mockNode1, mockNode2, mockNode3));
             }));
         }
 
         latch.countDown();
 
-        ImmutableSet<DriverNode> expected = null;
-        for (Future<ImmutableSet<DriverNode>> future : futures)
+        Set<DriverNode> expected = null;
+        for (Future<Set<DriverNode>> future : futures)
         {
-            ImmutableSet<DriverNode> result = future.get();
+            Set<DriverNode> result = future.get();
             if (expected == null)
             {
                 expected = result;

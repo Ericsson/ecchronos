@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.scheduler;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.concurrent.NamedThreadFactory;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.connection.DistributedNativeConnectionProvider;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.locks.CASLockFactory;
@@ -39,9 +40,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-import com.google.common.annotations.VisibleForTesting;
-import com.google.common.collect.Sets;
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -81,7 +80,7 @@ public final class ScheduleManagerImpl implements ScheduleManager, Closeable
     private final Map<UUID, ScheduledJobQueue> myQueue = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, ScheduledJob> currentExecutingJobs = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, AtomicInteger> myConsecutiveFailures = new ConcurrentHashMap<>();
-    private final Set<RunPolicy> myRunPolicies = Sets.newConcurrentHashSet();
+    private final Set<RunPolicy> myRunPolicies = ConcurrentHashMap.newKeySet();
     private final Map<UUID, ScheduledFuture<?>> myRunFuture = new ConcurrentHashMap<>();
     private final Map<UUID, JobRunTask> myRunTasks = new ConcurrentHashMap<>();
     private final CASLockFactory myLockFactory;
@@ -110,7 +109,7 @@ public final class ScheduleManagerImpl implements ScheduleManager, Closeable
         int corePoolSize = resolveCorePoolSize(nodeCount);
         warnIfOversubscribed(nodeCount, corePoolSize);
         myExecutor  = new ScheduledThreadPoolExecutor(
-                corePoolSize, new ThreadFactoryBuilder().setNameFormat("TaskExecutor-%d").build());
+                corePoolSize, new NamedThreadFactory("TaskExecutor-%d"));
         myExecutor.setKeepAliveTime(DEFAULT_KEEP_ALIVE_TIME, TimeUnit.SECONDS);
         myExecutor.allowCoreThreadTimeOut(true);
         myLockFactory = builder.myLockFactory;

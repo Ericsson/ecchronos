@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.application.config;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.concurrent.NamedThreadFactory;
 import java.io.Closeable;
 import java.io.IOException;
 import java.nio.file.ClosedWatchServiceException;
@@ -29,11 +30,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.google.common.base.Preconditions;
 
 /** Watches configuration files for changes and triggers reloads. */
 public class ConfigRefresher implements Closeable
@@ -47,7 +46,7 @@ public class ConfigRefresher implements Closeable
     private final WatchService watcher;
 
     private final ExecutorService executor = Executors.newSingleThreadScheduledExecutor(
-            new ThreadFactoryBuilder().setNameFormat("ConfigRefresher-%d").build());
+            new NamedThreadFactory("ConfigRefresher-%d"));
 
     /**
      * Constructs a new ConfigRefresher.
@@ -82,8 +81,10 @@ public class ConfigRefresher implements Closeable
     public final void watch(final Path filePath, final Runnable onChange)
     {
         Path absoluteFilePath = filePath.toAbsolutePath();
-        Preconditions.checkArgument(baseDirectory.equals(absoluteFilePath.getParent()),
-                String.format("Config file %s is not located in %s", absoluteFilePath, baseDirectory));
+        if (!baseDirectory.equals(absoluteFilePath.getParent()))
+        {
+            throw new IllegalArgumentException(String.format("Config file %s is not located in %s", absoluteFilePath, baseDirectory));
+        }
 
         if (watcher == null)
         {

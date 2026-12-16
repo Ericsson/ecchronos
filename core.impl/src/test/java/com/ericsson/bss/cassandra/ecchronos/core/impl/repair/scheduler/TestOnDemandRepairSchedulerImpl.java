@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.scheduler;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.metadata.Metadata;
 import com.datastax.oss.driver.api.core.metadata.Node;
@@ -39,7 +40,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.EcChronosException;
-import com.google.common.collect.ImmutableSet;
 
 import java.util.HashMap;
 import org.junit.Before;
@@ -225,7 +225,7 @@ public class TestOnDemandRepairSchedulerImpl
     public void testRestartIncrementalRepairOnTable()
     {
         when(myOngingJob.getRepairType()).thenReturn(RepairType.INCREMENTAL);
-        when(replicationState.getReplicas(TABLE_REFERENCE, myNode)).thenReturn(ImmutableSet.of(mock(DriverNode.class)));
+        when(replicationState.getReplicas(TABLE_REFERENCE, myNode)).thenReturn(OrderedCollections.setOf(mock(DriverNode.class)));
         Map<UUID, Set<OngoingJob>> allOnGoingJobs = new HashMap<>();
         Set<OngoingJob> ongoingJobs = new HashSet<>();
         ongoingJobs.add(myOngingJob);
@@ -293,7 +293,7 @@ public class TestOnDemandRepairSchedulerImpl
         DriverNode replica = mock(DriverNode.class);
         when(replica.getDatacenter()).thenReturn("dc1");
         when(myNode.getDatacenter()).thenReturn("dc1");
-        when(replicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(replica));
+        when(replicationState.getReplicas(any(), any())).thenReturn(OrderedCollections.setOf(replica));
 
         repairScheduler.scheduleJob(TABLE_REFERENCE, RepairType.ALL_REPLICATED_RANGES, myNode.getHostId(),
                 DataCenterSelection.of(List.of("dc2", "dc1"), null));
@@ -310,7 +310,7 @@ public class TestOnDemandRepairSchedulerImpl
         OnDemandRepairSchedulerImpl repairScheduler = dormantPollerOnDemandRepairSchedulerImplBuilder().build();
         when(metadata.getKeyspace(TABLE_REFERENCE.getKeyspace())).thenReturn(Optional.of(myKeyspaceMetadata));
         when(myKeyspaceMetadata.getTable(TABLE_REFERENCE.getTable())).thenReturn(Optional.of(myTableMetadata));
-        when(replicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(mock(DriverNode.class)));
+        when(replicationState.getReplicas(any(), any())).thenReturn(OrderedCollections.setOf(mock(DriverNode.class)));
 
         repairScheduler.scheduleJob(TABLE_REFERENCE, RepairType.ALL_REPLICATED_RANGES, myNode.getHostId());
 

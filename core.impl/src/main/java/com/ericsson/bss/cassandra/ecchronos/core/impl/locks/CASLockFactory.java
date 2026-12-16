@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.locks;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.concurrent.NamedThreadFactory;
 import com.datastax.oss.driver.api.core.ConsistencyLevel;
 import com.datastax.oss.driver.api.core.CqlIdentifier;
 import com.datastax.oss.driver.api.core.DriverException;
@@ -28,8 +29,7 @@ import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.LockException;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.LockClientSaturationException;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.google.common.annotations.VisibleForTesting;
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -93,7 +93,7 @@ public final class CASLockFactory implements LockFactory, Closeable
                 builder.getKeyspaceName(),
                 Executors.newScheduledThreadPool(
                         LOCK_REFRESHER_POOL_SIZE,
-                        new ThreadFactoryBuilder().setNameFormat("LockRefresher-%d").build()),
+                        new NamedThreadFactory("LockRefresher-%d")),
                 builder.getConsistencyType(),
                 builder.getNativeConnectionProvider().getCqlSession());
 

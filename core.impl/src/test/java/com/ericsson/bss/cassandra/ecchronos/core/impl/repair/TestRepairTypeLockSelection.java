@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import static com.ericsson.bss.cassandra.ecchronos.core.impl.table.MockTableReferenceFactory.tableReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,8 +48,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.data.repairhistory.RepairHistoryService;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableSet;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -127,7 +126,7 @@ public class TestRepairTypeLockSelection
         when(myNode.getHostId()).thenReturn(myNodeId);
         when(myJmxProxyFactory.getMaxWaitTimeInMinutes()).thenReturn(40);
         doReturn(0L).when(myCassandraMetrics).getMaxRepairedAt(myNodeId, TABLE_REFERENCE);
-        doReturn(ImmutableSet.of(myReplicaA, myReplicaB, myReplicaC))
+        doReturn(OrderedCollections.setOf(myReplicaA, myReplicaB, myReplicaC))
                 .when(myReplicationState).getReplicas(TABLE_REFERENCE, myNode);
         doReturn(Collections.emptyIterator())
                 .when(myRepairHistoryProvider).iterate(any(), any(), anyLong(), anyLong(), any());
@@ -149,7 +148,7 @@ public class TestRepairTypeLockSelection
 
     private ReplicaRepairGroup replicaGroup()
     {
-        return new ReplicaRepairGroup(ImmutableSet.of(myReplicaA, myReplicaB, myReplicaC), ImmutableList.of(), 0L);
+        return new ReplicaRepairGroup(OrderedCollections.setOf(myReplicaA, myReplicaB, myReplicaC), List.of(), 0L);
     }
 
     private static String describe(final RepairResource resource)
@@ -322,8 +321,8 @@ public class TestRepairTypeLockSelection
 
     private void stubOngoingJob(final RepairType repairType)
     {
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokens = new HashMap<>();
-        tokens.put(new LongTokenRange(1, 2), ImmutableSet.of(myReplicaA, myReplicaB, myReplicaC));
+        Map<LongTokenRange, Set<DriverNode>> tokens = new HashMap<>();
+        tokens.put(new LongTokenRange(1, 2), OrderedCollections.setOf(myReplicaA, myReplicaB, myReplicaC));
         when(myOngoingJob.getTableReference()).thenReturn(TABLE_REFERENCE);
         when(myOngoingJob.getJobId()).thenReturn(UUID.randomUUID());
         when(myOngoingJob.getHostId()).thenReturn(myNodeId);

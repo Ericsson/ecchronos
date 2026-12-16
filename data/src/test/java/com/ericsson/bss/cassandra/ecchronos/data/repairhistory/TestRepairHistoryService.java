@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.data.repairhistory;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.datastax.oss.driver.api.core.cql.ResultSet;
 import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
@@ -30,7 +31,6 @@ import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 import java.io.IOException;
 import java.time.Instant;
-import com.google.common.collect.ImmutableSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -209,7 +209,7 @@ public class TestRepairHistoryService extends AbstractCassandraTest
         // The @Mock fields of this class are not initialised, so use a service built on local mocks.
         DriverNode replica = mock(DriverNode.class);
         ReplicationState replicationState = mock(ReplicationState.class);
-        when(replicationState.getNodesClusterWide(any(), any(), any())).thenReturn(ImmutableSet.of(replica));
+        when(replicationState.getNodesClusterWide(any(), any(), any())).thenReturn(OrderedCollections.setOf(replica));
         RepairHistoryService service = new RepairHistoryService(AbstractCassandraTest.mySession, replicationState,
                 mock(NodeResolver.class), 1L);
 

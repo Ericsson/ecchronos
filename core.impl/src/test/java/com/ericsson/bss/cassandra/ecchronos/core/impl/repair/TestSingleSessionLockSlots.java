@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -26,8 +27,7 @@ import com.ericsson.bss.cassandra.ecchronos.core.repair.RepairResource;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicaRepairGroup;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.LockException;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableSet;
+import java.util.List;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
@@ -192,7 +192,7 @@ public class TestSingleSessionLockSlots
             when(node.getId()).thenReturn(UUID.randomUUID());
             nodes.add(node);
         }
-        ReplicaRepairGroup group = new ReplicaRepairGroup(ImmutableSet.copyOf(nodes), ImmutableList.of(), 0L);
+        ReplicaRepairGroup group = new ReplicaRepairGroup(OrderedCollections.setCopyOf(nodes), List.of(), 0L);
         Set<RepairResource> resources = new SingleSessionRepairResourceFactory(tableReference)
                 .getRepairResources(group);
         return REPAIR_LOCK_FACTORY.getLock(myLockTable, resources, METADATA, 1, UUID.randomUUID());

@@ -71,4 +71,3 @@ The `ConnectionType` enum (from `utils`) defines the three ecChronos control mod
 | `utils-agent` | `ConnectionType` enum |
 | Cassandra Java Driver | `CqlSession`, `Node`, `SslEngineFactory` |
 | SLF4J | Logging |
-| Guava | Utilities |

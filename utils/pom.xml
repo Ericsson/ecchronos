@@ -27,11 +27,6 @@
     <description>Utils implementation classes</description>
     <name>EcChronos Utils</name>
     <dependencies>
-        <dependency>
-            <groupId>com.google.guava</groupId>
-            <artifactId>guava</artifactId>
-        </dependency>
-
         <!-- Test -->
         <dependency>
             <groupId>org.junit.vintage</groupId>

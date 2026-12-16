@@ -41,9 +41,9 @@ import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.LockException;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.ScheduledJobException;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.TransientRepairException;
-import com.google.common.annotations.VisibleForTesting;
-import com.google.common.base.Preconditions;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 import java.math.BigInteger;
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -93,29 +93,19 @@ public class RepairGroup extends ScheduledTask
     public RepairGroup(final int priority, final Builder builder)
     {
         super(priority);
-        myTableReference = Preconditions
-                .checkNotNull(builder.myTableReference, "Table reference must be set");
+        myTableReference = Objects.requireNonNull(builder.myTableReference, "Table reference must be set");
 
-        myRepairConfiguration = Preconditions
-                .checkNotNull(builder.myRepairConfiguration, "Repair configuration must be set");
-        myJmxProxyFactory = Preconditions
-                .checkNotNull(builder.myJmxProxyFactory, "Jmx proxy factory must be set");
-        myTableRepairMetrics = Preconditions
-                .checkNotNull(builder.myTableRepairMetrics, "Table repair metrics must be set");
-        myRepairPolicies = new ArrayList<>(Preconditions
-                .checkNotNull(builder.myRepairPolicies, "Repair policies must be set"));
-        myRepairLockFactory = Preconditions
-                .checkNotNull(builder.myRepairLockFactory, "Repair lock factory must be set");
-        myRepairResourceFactory = Preconditions
-                .checkNotNull(builder.myRepairResourceFactory, "Repair resource factory must be set");
+        myRepairConfiguration = Objects.requireNonNull(builder.myRepairConfiguration, "Repair configuration must be set");
+        myJmxProxyFactory = Objects.requireNonNull(builder.myJmxProxyFactory, "Jmx proxy factory must be set");
+        myTableRepairMetrics = Objects.requireNonNull(builder.myTableRepairMetrics, "Table repair metrics must be set");
+        myRepairPolicies = new ArrayList<>(Objects.requireNonNull(builder.myRepairPolicies, "Repair policies must be set"));
+        myRepairLockFactory = Objects.requireNonNull(builder.myRepairLockFactory, "Repair lock factory must be set");
+        myRepairResourceFactory = Objects.requireNonNull(builder.myRepairResourceFactory, "Repair resource factory must be set");
         myTimeBasedRunPolicy = builder.myTimeBasedRunPolicy;
         myCassandraMetrics = builder.myCassandraMetrics;
-        myRepairHistory = Preconditions
-                    .checkNotNull(builder.myRepairHistory, "Repair History must be set");
-        myNode = Preconditions
-                    .checkNotNull(builder.myNode, "Node must be set");
-        ReplicaRepairGroup replicaRepairGroup = copyReplicaRepairGroup(Preconditions
-                .checkNotNull(builder.myReplicaRepairGroup, "Replica repair group must be set"));
+        myRepairHistory = Objects.requireNonNull(builder.myRepairHistory, "Repair History must be set");
+        myNode = Objects.requireNonNull(builder.myNode, "Node must be set");
+        ReplicaRepairGroup replicaRepairGroup = copyReplicaRepairGroup(Objects.requireNonNull(builder.myReplicaRepairGroup, "Replica repair group must be set"));
         // Selected once, here: the locks of the repair, the participants and the repair command must all be for the
         // same datacenters, and the locks are taken before the command is made.
         Optional<Set<String>> dataCenters = selectDataCenters(builder, replicaRepairGroup);
@@ -124,11 +114,10 @@ public class RepairGroup extends ScheduledTask
                 .orElse(replicaRepairGroup);
         myTokensPerRepair = switch (myRepairConfiguration.getRepairType())
         {
-            case VNODE -> Preconditions.checkNotNull(builder.myTokensPerRepair, "Tokens per repair must be set");
+            case VNODE -> Objects.requireNonNull(builder.myTokensPerRepair, "Tokens per repair must be set");
             case PARALLEL_VNODE, INCREMENTAL, PRIMARY_RANGE, ALL_REPLICATED_RANGES -> null;
         };
-        myJobId = Preconditions
-                .checkNotNull(builder.myJobId, "Job id must be set");
+        myJobId = Objects.requireNonNull(builder.myJobId, "Job id must be set");
     }
 
     /**

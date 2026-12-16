@@ -37,11 +37,8 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairPolicy;
 import com.ericsson.bss.cassandra.ecchronos.fm.RepairFaultReporter;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
-import com.google.common.base.Preconditions;
-import com.google.common.base.Predicates;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableSet;
 
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -83,9 +80,9 @@ public class IncrementalRepairJob extends ScheduledRepairJob
         super(builder.myConfiguration, builder.myNodeId, builder.myTableReference, builder.myJmxProxyFactory,
                 builder.myRepairConfiguration, builder.myRepairPolicies, builder.myTableRepairMetrics,
                 builder.myRepairLockType);
-        myNode = Preconditions.checkNotNull(builder.myNode, "Node must be set");
-        myReplicationState = Preconditions.checkNotNull(builder.myReplicationState, "Replication state must be set");
-        myCassandraMetrics = Preconditions.checkNotNull(builder.myCassandraMetrics, "Cassandra metrics must be set");
+        myNode = Objects.requireNonNull(builder.myNode, "Node must be set");
+        myReplicationState = Objects.requireNonNull(builder.myReplicationState, "Replication state must be set");
+        myCassandraMetrics = Objects.requireNonNull(builder.myCassandraMetrics, "Cassandra metrics must be set");
         myRepairHistory = builder.myRepairHistory;
         myRepairHistoryProvider = builder.myRepairHistoryProvider;
         // Layer B cross-cycle stall guard (issue #1812). The guard itself no-ops when no fault reporter is
@@ -135,10 +132,10 @@ public class IncrementalRepairJob extends ScheduledRepairJob
     @Override
     public Iterator<ScheduledTask> iterator()
     {
-        ImmutableSet<DriverNode> replicas = myReplicationState.getReplicas(getTableReference(), myNode);
+        Set<DriverNode> replicas = myReplicationState.getReplicas(getTableReference(), myNode);
         ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(
                 replicas,
-                ImmutableList.of(), myLastSuccessfulRun);
+                List.of(), myLastSuccessfulRun);
         RepairGroup.Builder builder = RepairGroup.newBuilder()
                 .withTableReference(getTableReference())
                 .withRepairConfiguration(getRepairConfiguration())
@@ -214,7 +211,7 @@ public class IncrementalRepairJob extends ScheduledRepairJob
         }
         try
         {
-            ImmutableSet<DriverNode> replicas = myReplicationState.getReplicas(getTableReference(), myNode);
+            Set<DriverNode> replicas = myReplicationState.getReplicas(getTableReference(), myNode);
             List<UUID> allReplicaIds = replicas.stream()
                     .map(DriverNode::getId)
                     .filter(Objects::nonNull)
@@ -271,7 +268,7 @@ public class IncrementalRepairJob extends ScheduledRepairJob
             long now = System.currentTimeMillis();
             long from = Math.max(0L, now - coldStartLookbackMs);
             Iterator<RepairEntry> iterator = myRepairHistoryProvider.iterate(myNode, tableReference, now,
-                    from, Predicates.alwaysTrue());
+                    from, repairEntry -> true);
             long latest = 0L;
             while (iterator.hasNext())
             {
@@ -540,7 +537,7 @@ public class IncrementalRepairJob extends ScheduledRepairJob
          */
         public IncrementalRepairJob build()
         {
-            Preconditions.checkNotNull(myTableReference, "Table reference must be set");
+            Objects.requireNonNull(myTableReference, "Table reference must be set");
 
             return new IncrementalRepairJob(this);
         }

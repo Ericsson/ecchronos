@@ -15,7 +15,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 
 | Dependency | Purpose |
 |---|---|
-| Guava | `AbstractIterator` for `ManyToOneIterator` |
 | SLF4J | Logging in `ReverseDNS` |
 
 This module has **no internal module dependencies** — it is the lowest layer of the dependency graph.

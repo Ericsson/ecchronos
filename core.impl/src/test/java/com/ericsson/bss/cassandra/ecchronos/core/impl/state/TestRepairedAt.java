@@ -14,13 +14,13 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.state;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode.VnodeRepairStatesImpl;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.state.RepairedAt;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairState;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairStates;
-import com.google.common.collect.ImmutableSet;
 import org.junit.Test;
 
 import java.util.Arrays;
@@ -37,8 +37,8 @@ public class TestRepairedAt
         LongTokenRange range2 = new LongTokenRange(2, 3);
         DriverNode node1 = mock(DriverNode.class);
 
-        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, ImmutableSet.of(node1), 1234L);
-        VnodeRepairState vnodeRepairState2 = new VnodeRepairState(range2, ImmutableSet.of(node1), 1235L);
+        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, OrderedCollections.setOf(node1), 1234L);
+        VnodeRepairState vnodeRepairState2 = new VnodeRepairState(range2, OrderedCollections.setOf(node1), 1235L);
 
         VnodeRepairStates vnodeRepairStates = VnodeRepairStatesImpl.newBuilder(Arrays.asList(vnodeRepairState, vnodeRepairState2))
                 .build();
@@ -58,8 +58,8 @@ public class TestRepairedAt
         LongTokenRange range2 = new LongTokenRange(2, 3);
         DriverNode node1 = mock(DriverNode.class);
 
-        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, ImmutableSet.of(node1), 1234L);
-        VnodeRepairState vnodeRepairState2 = new VnodeRepairState(range2, ImmutableSet.of(node1), VnodeRepairState.UNREPAIRED);
+        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, OrderedCollections.setOf(node1), 1234L);
+        VnodeRepairState vnodeRepairState2 = new VnodeRepairState(range2, OrderedCollections.setOf(node1), VnodeRepairState.UNREPAIRED);
 
         VnodeRepairStates vnodeRepairStates = VnodeRepairStatesImpl.newBuilder(Arrays.asList(vnodeRepairState, vnodeRepairState2))
                 .build();
@@ -79,8 +79,8 @@ public class TestRepairedAt
         LongTokenRange range2 = new LongTokenRange(2, 3);
         DriverNode node1 = mock(DriverNode.class);
 
-        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, ImmutableSet.of(node1), VnodeRepairState.UNREPAIRED);
-        VnodeRepairState vnodeRepairState2 = new VnodeRepairState(range2, ImmutableSet.of(node1), VnodeRepairState.UNREPAIRED);
+        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, OrderedCollections.setOf(node1), VnodeRepairState.UNREPAIRED);
+        VnodeRepairState vnodeRepairState2 = new VnodeRepairState(range2, OrderedCollections.setOf(node1), VnodeRepairState.UNREPAIRED);
 
         VnodeRepairStates vnodeRepairStates = VnodeRepairStatesImpl.newBuilder(Arrays.asList(vnodeRepairState, vnodeRepairState2))
                 .build();

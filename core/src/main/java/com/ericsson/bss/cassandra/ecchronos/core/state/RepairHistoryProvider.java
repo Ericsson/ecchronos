@@ -17,7 +17,7 @@ package com.ericsson.bss.cassandra.ecchronos.core.state;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import java.util.Iterator;
 import java.util.OptionalLong;
-import com.google.common.base.Predicate;
+import java.util.function.Predicate;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 

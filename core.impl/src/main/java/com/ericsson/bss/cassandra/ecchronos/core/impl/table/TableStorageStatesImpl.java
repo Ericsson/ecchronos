@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.table;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.concurrent.NamedThreadFactory;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.connection.DistributedNativeConnectionProvider;
 import com.ericsson.bss.cassandra.ecchronos.core.jmx.DistributedJmxProxy;
@@ -30,12 +31,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.google.common.annotations.VisibleForTesting;
-import com.google.common.collect.ImmutableMap;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 
 /**
  * Implementation of {@link TableStorageStates} that periodically fetches table sizes
@@ -47,7 +46,7 @@ public final class TableStorageStatesImpl implements TableStorageStates, Closeab
 
     private static final long DEFAULT_UPDATE_DELAY_IN_MS = TimeUnit.SECONDS.toMillis(60);
 
-    private final Map<UUID, ImmutableMap<TableReference, Long>> myTableSizes = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<TableReference, Long>> myTableSizes = new ConcurrentHashMap<>();
     private final ScheduledExecutorService myScheduledExecutorService;
 
     private final ReplicatedTableProvider myReplicatedTableProvider;
@@ -63,7 +62,7 @@ public final class TableStorageStatesImpl implements TableStorageStates, Closeab
         initializeEmptyTableSizeMap();
 
         myScheduledExecutorService = Executors.newSingleThreadScheduledExecutor(
-                new ThreadFactoryBuilder().setNameFormat("TableStateUpdater-%d").build());
+                new NamedThreadFactory("TableStateUpdater-%d"));
         myScheduledExecutorService.scheduleAtFixedRate(this::updateTableStates,
                 builder.myInitialDelayInMs,
                 builder.myUpdateDelayInMs,
@@ -81,13 +80,13 @@ public final class TableStorageStatesImpl implements TableStorageStates, Closeab
 
     private void initializeEmptyNodeMap(final UUID nodeID)
     {
-        myTableSizes.put(nodeID, ImmutableMap.of());
+        myTableSizes.put(nodeID, Map.of());
     }
 
     @Override
     public long getDataSize(final UUID nodeID, final TableReference tableReference)
     {
-        ImmutableMap<TableReference, Long> dataSizes = myTableSizes.get(nodeID);
+        Map<TableReference, Long> dataSizes = myTableSizes.get(nodeID);
         if (dataSizes == null)
         {
             return 0;
@@ -98,7 +97,7 @@ public final class TableStorageStatesImpl implements TableStorageStates, Closeab
     @Override
     public long getDataSize(final UUID nodeID)
     {
-        ImmutableMap<TableReference, Long> dataSizes = myTableSizes.get(nodeID);
+        Map<TableReference, Long> dataSizes = myTableSizes.get(nodeID);
         if (dataSizes == null || dataSizes.isEmpty())
         {
             return 0;
@@ -274,7 +273,7 @@ public final class TableStorageStatesImpl implements TableStorageStates, Closeab
         }
     }
 
-    private ImmutableMap<TableReference, Long> getTableSizes(final UUID nodeID, final DistributedJmxProxy jmxProxy)
+    private Map<TableReference, Long> getTableSizes(final UUID nodeID, final DistributedJmxProxy jmxProxy)
     {
         Map<TableReference, Long> dataSizes = new HashMap<>();
 
@@ -289,7 +288,7 @@ public final class TableStorageStatesImpl implements TableStorageStates, Closeab
             }
         }
 
-        return ImmutableMap.copyOf(dataSizes);
+        return Map.copyOf(dataSizes);
     }
 }
 

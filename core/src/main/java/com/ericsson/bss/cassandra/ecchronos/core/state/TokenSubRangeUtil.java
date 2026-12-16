@@ -15,7 +15,6 @@
 package com.ericsson.bss.cassandra.ecchronos.core.state;
 
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.InternalException;
-import com.google.common.collect.Lists;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,7 +57,10 @@ public class TokenSubRangeUtil
     {
         if (totalRangeSize.compareTo(tokenPerSubRange) <= 0)
         {
-            return Lists.newArrayList(tokenRange); // Full range is smaller than wanted tokens
+            // Full range is smaller than wanted tokens
+            List<LongTokenRange> fullRange = new ArrayList<>();
+            fullRange.add(tokenRange);
+            return fullRange;
         }
 
         long actualSubRangeCount = totalRangeSize.divide(tokenPerSubRange).longValueExact();

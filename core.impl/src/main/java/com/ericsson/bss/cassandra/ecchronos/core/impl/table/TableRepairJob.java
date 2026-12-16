@@ -34,7 +34,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairPolicy;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableStorageStates;
 import com.ericsson.bss.cassandra.ecchronos.data.repairhistory.RepairHistoryService;
-import com.google.common.base.Preconditions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -79,14 +78,14 @@ public class TableRepairJob extends ScheduledRepairJob
                 builder.jmxProxyFactory,
                 builder.repairConfiguration, builder.repairPolicies,
                 builder.tableRepairMetrics, builder.repairLockType);
-        myNode = Preconditions.checkNotNull(builder.myNode,
+        myNode = Objects.requireNonNull(builder.myNode,
                 "Node must be set");
-        myRepairState = Preconditions.checkNotNull(builder.repairState,
+        myRepairState = Objects.requireNonNull(builder.repairState,
                 "Repair state must be set");
         myTableStorageStates = builder.tableStorageStates;
-        myRepairHistory = Preconditions.checkNotNull(builder.repairHistory,
+        myRepairHistory = Objects.requireNonNull(builder.repairHistory,
                 "Repair history must be set");
-        myTimeBasedRunPolicy = Preconditions.checkNotNull(builder.myTimeBasedRunPolicy,
+        myTimeBasedRunPolicy = Objects.requireNonNull(builder.myTimeBasedRunPolicy,
             "TimeBasedRunPolicy must be set");
         myRefreshIntervalMs = calculateRefreshInterval(myRunIntervalInMs);
     }
@@ -573,7 +572,7 @@ public class TableRepairJob extends ScheduledRepairJob
          */
         public TableRepairJob build()
         {
-            Preconditions.checkNotNull(tableReference, "Table reference must be set");
+            Objects.requireNonNull(tableReference, "Table reference must be set");
 
             return new TableRepairJob(this);
         }

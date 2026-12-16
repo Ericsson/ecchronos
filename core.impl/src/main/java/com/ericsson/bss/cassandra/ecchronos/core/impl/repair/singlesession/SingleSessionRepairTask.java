@@ -26,7 +26,7 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.base.Preconditions;
+import java.util.Objects;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -98,14 +98,17 @@ public class SingleSessionRepairTask extends RepairTask
     {
         super(currentNode, jmxProxyFactory, tableReference, repairConfiguration, tableRepairMetrics,
                 jmxProxyFactory.getMaxWaitTimeInMinutes());
-        Preconditions.checkNotNull(repairHistory, "Repair history must be set");
-        myRepairType = Preconditions.checkNotNull(repairType, "Repair type must be set");
-        Preconditions.checkArgument(
-                repairType == RepairType.PRIMARY_RANGE || repairType == RepairType.ALL_REPLICATED_RANGES,
-                "Not a repair type of one session per node: %s", repairType);
-        Preconditions.checkNotNull(dataCenters, "Datacenters must be set");
-        Preconditions.checkArgument(dataCenters.isEmpty() || repairType == RepairType.ALL_REPLICATED_RANGES,
-                "Only %s can be restricted to datacenters, not %s", RepairType.ALL_REPLICATED_RANGES, repairType);
+        Objects.requireNonNull(repairHistory, "Repair history must be set");
+        myRepairType = Objects.requireNonNull(repairType, "Repair type must be set");
+        if (!(repairType == RepairType.PRIMARY_RANGE || repairType == RepairType.ALL_REPLICATED_RANGES))
+        {
+            throw new IllegalArgumentException(String.format("Not a repair type of one session per node: %s", repairType));
+        }
+        Objects.requireNonNull(dataCenters, "Datacenters must be set");
+        if (!(dataCenters.isEmpty() || repairType == RepairType.ALL_REPLICATED_RANGES))
+        {
+            throw new IllegalArgumentException(String.format("Only %s can be restricted to datacenters, not %s", RepairType.ALL_REPLICATED_RANGES, repairType));
+        }
         myDataCenters = new TreeSet<>(dataCenters);
         // The type is given by the job and not taken from the configuration, so the history row is always typed as
         // the repair that was run and is recognised as such by the vnode repair state.

@@ -52,7 +52,6 @@ import com.ericsson.bss.cassandra.ecchronos.utils.converter.UnitConverter;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairParallelism;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.collect.Sets;
 import net.jcip.annotations.NotThreadSafe;
 import org.assertj.core.util.Lists;
 import org.junit.After;
@@ -390,8 +389,8 @@ public class ITSchedules extends TestBase
         Set<TokenRange> allTokenRanges = myMetadata.getTokenMap()
                 .get()
                 .getTokenRanges(tableReference.getKeyspace(), myLocalHost);
-        Set<LongTokenRange> expectedRepairedRanges = Sets.difference(convertTokenRanges(allTokenRanges),
-                convertTokenRanges(expectedRepairedBefore));
+        Set<LongTokenRange> expectedRepairedRanges = new HashSet<>(convertTokenRanges(allTokenRanges));
+        expectedRepairedRanges.removeAll(convertTokenRanges(expectedRepairedBefore));
 
         schedule(tableReference);
 
@@ -457,7 +456,8 @@ public class ITSchedules extends TestBase
                 System.currentTimeMillis(), repairedSince,
                 repairEntry -> fullyRepaired(repairEntry) && expectedRepairedCopy.remove(repairEntry.getRange()));
 
-        List<RepairEntry> repairEntries = Lists.newArrayList(repairEntryIterator);
+        List<RepairEntry> repairEntries = new ArrayList<>();
+        repairEntryIterator.forEachRemaining(repairEntries::add);
 
         Set<LongTokenRange> actuallyRepaired = repairEntries.stream()
                 .map(RepairEntry::getRange)

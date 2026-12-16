@@ -28,11 +28,10 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicaRepairGroup;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.base.Preconditions;
-import com.google.common.collect.ImmutableList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -70,18 +69,17 @@ public final class SingleSessionOnDemandRepairJob extends OnDemandRepairJob // C
                 builder.myCurrentNode, builder.myRetryAttempts, builder.myRetryBackoffMs);
         RepairType ongoingJobType = builder.myOngoingJob.getRepairType();
         RepairType configuredType = builder.myRepairConfiguration.getRepairType();
-        Preconditions.checkArgument(
-                (ongoingJobType == RepairType.PRIMARY_RANGE || ongoingJobType == RepairType.ALL_REPLICATED_RANGES)
-                        && ongoingJobType == configuredType,
-                "The repair configuration (%s) must have the repair type of the on demand job (%s), which must be a "
-                        + "repair type of one session per node", configuredType, ongoingJobType);
-        myReplicationState = Preconditions.checkNotNull(builder.myReplicationState,
+        if (!((ongoingJobType == RepairType.PRIMARY_RANGE || ongoingJobType == RepairType.ALL_REPLICATED_RANGES) && ongoingJobType == configuredType))
+        {
+            throw new IllegalArgumentException(String.format("The repair configuration (%s) must have the repair type of the on demand job (%s), which must be a " + "repair type of one session per node", configuredType, ongoingJobType));
+        }
+        myReplicationState = Objects.requireNonNull(builder.myReplicationState,
                 "Replication state must be set");
-        myRepairHistory = Preconditions.checkNotNull(builder.myRepairHistory,
+        myRepairHistory = Objects.requireNonNull(builder.myRepairHistory,
                 "Repair History must be set");
         myReplicaRepairGroup = new ReplicaRepairGroup(
                 myReplicationState.getReplicas(getTableReference(), getCurrentNode()),
-                ImmutableList.of(), -1L);
+                List.of(), -1L);
         myTasks = initializeTasks();
         myTotalTasks = myTasks.size();
     }

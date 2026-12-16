@@ -14,10 +14,10 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairState;
-import com.google.common.collect.ImmutableSet;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
@@ -40,9 +40,9 @@ public class TestVnodeRepairStatesImplCombine
     public void testCombineWithOlderTimestampReturnsSelf()
     {
         VnodeRepairState vnode1 = new VnodeRepairState(new LongTokenRange(0, 100),
-                ImmutableSet.of(mockNode), 5000L);
+                OrderedCollections.setOf(mockNode), 5000L);
         VnodeRepairState vnode2 = new VnodeRepairState(new LongTokenRange(100, 200),
-                ImmutableSet.of(mockNode), 6000L);
+                OrderedCollections.setOf(mockNode), 6000L);
 
         VnodeRepairStatesImpl states = VnodeRepairStatesImpl.newBuilder(Arrays.asList(vnode1, vnode2)).build();
 
@@ -55,7 +55,7 @@ public class TestVnodeRepairStatesImplCombine
     public void testCombineWithEqualTimestampReturnsSelf()
     {
         VnodeRepairState vnode1 = new VnodeRepairState(new LongTokenRange(0, 100),
-                ImmutableSet.of(mockNode), 5000L);
+                OrderedCollections.setOf(mockNode), 5000L);
 
         VnodeRepairStatesImpl states = VnodeRepairStatesImpl.newBuilder(Collections.singletonList(vnode1)).build();
 
@@ -68,9 +68,9 @@ public class TestVnodeRepairStatesImplCombine
     public void testCombineWithNewerTimestampUpdatesAll()
     {
         VnodeRepairState vnode1 = new VnodeRepairState(new LongTokenRange(0, 100),
-                ImmutableSet.of(mockNode), 1000L);
+                OrderedCollections.setOf(mockNode), 1000L);
         VnodeRepairState vnode2 = new VnodeRepairState(new LongTokenRange(100, 200),
-                ImmutableSet.of(mockNode), 2000L);
+                OrderedCollections.setOf(mockNode), 2000L);
 
         VnodeRepairStatesImpl states = VnodeRepairStatesImpl.newBuilder(Arrays.asList(vnode1, vnode2)).build();
 
@@ -87,11 +87,11 @@ public class TestVnodeRepairStatesImplCombine
     public void testCombineWithMixedTimestampsUpdatesOnlyOlder()
     {
         VnodeRepairState vnode1 = new VnodeRepairState(new LongTokenRange(0, 100),
-                ImmutableSet.of(mockNode), 1000L);
+                OrderedCollections.setOf(mockNode), 1000L);
         VnodeRepairState vnode2 = new VnodeRepairState(new LongTokenRange(100, 200),
-                ImmutableSet.of(mockNode), 5000L);
+                OrderedCollections.setOf(mockNode), 5000L);
         VnodeRepairState vnode3 = new VnodeRepairState(new LongTokenRange(200, 300),
-                ImmutableSet.of(mockNode), 2000L);
+                OrderedCollections.setOf(mockNode), 2000L);
 
         VnodeRepairStatesImpl states = VnodeRepairStatesImpl.newBuilder(
                 Arrays.asList(vnode1, vnode2, vnode3)).build();
@@ -108,11 +108,11 @@ public class TestVnodeRepairStatesImplCombine
     public void testCombinePreservesOrder()
     {
         VnodeRepairState vnode1 = new VnodeRepairState(new LongTokenRange(0, 100),
-                ImmutableSet.of(mockNode), 1000L);
+                OrderedCollections.setOf(mockNode), 1000L);
         VnodeRepairState vnode2 = new VnodeRepairState(new LongTokenRange(100, 200),
-                ImmutableSet.of(mockNode), 2000L);
+                OrderedCollections.setOf(mockNode), 2000L);
         VnodeRepairState vnode3 = new VnodeRepairState(new LongTokenRange(200, 300),
-                ImmutableSet.of(mockNode), 3000L);
+                OrderedCollections.setOf(mockNode), 3000L);
 
         VnodeRepairStatesImpl states = VnodeRepairStatesImpl.newBuilder(
                 Arrays.asList(vnode1, vnode2, vnode3)).build();
@@ -139,7 +139,7 @@ public class TestVnodeRepairStatesImplCombine
     public void testCombineWithUnrepairedTimestampReturnsSelf()
     {
         VnodeRepairState vnode1 = new VnodeRepairState(new LongTokenRange(0, 100),
-                ImmutableSet.of(mockNode), 1000L);
+                OrderedCollections.setOf(mockNode), 1000L);
 
         VnodeRepairStatesImpl states = VnodeRepairStatesImpl.newBuilder(Collections.singletonList(vnode1)).build();
 
@@ -152,13 +152,13 @@ public class TestVnodeRepairStatesImplCombine
     public void testCombinePreservesReplicas()
     {
         VnodeRepairState vnode1 = new VnodeRepairState(new LongTokenRange(0, 100),
-                ImmutableSet.of(mockNode), 1000L);
+                OrderedCollections.setOf(mockNode), 1000L);
 
         VnodeRepairStatesImpl states = VnodeRepairStatesImpl.newBuilder(Collections.singletonList(vnode1)).build();
 
         VnodeRepairStatesImpl result = states.combineWithRepairedAt(5000L);
 
         List<VnodeRepairState> resultList = new ArrayList<>(result.getVnodeRepairStates());
-        assertThat(resultList.get(0).getReplicas()).isEqualTo(ImmutableSet.of(mockNode));
+        assertThat(resultList.get(0).getReplicas()).isEqualTo(OrderedCollections.setOf(mockNode));
     }
 }

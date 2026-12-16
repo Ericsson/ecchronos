@@ -25,11 +25,11 @@ import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
-import com.google.common.collect.AbstractIterator;
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.AbstractIterator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.google.common.annotations.VisibleForTesting;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 
 /**
  * Dynamic priority queue for scheduled jobs.

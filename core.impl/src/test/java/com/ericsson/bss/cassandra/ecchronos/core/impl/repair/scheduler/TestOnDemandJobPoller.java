@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.scheduler;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OnDemandRepairJob;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OnDemandStatus;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.OngoingJob;
@@ -22,7 +23,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.ScheduleManage
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
-import com.google.common.collect.ImmutableSet;
 import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -104,9 +104,9 @@ public class TestOnDemandJobPoller
     @Test
     public void testPollSkipsCompletedJobs()
     {
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokens = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokens = new HashMap<>();
         LongTokenRange range = new LongTokenRange(1, 2);
-        tokens.put(range, ImmutableSet.of(mock(DriverNode.class)));
+        tokens.put(range, OrderedCollections.setOf(mock(DriverNode.class)));
         Set<LongTokenRange> repairedTokens = new HashSet<>();
         repairedTokens.add(range);
 

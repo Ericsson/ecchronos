@@ -17,8 +17,8 @@ package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairState;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairStates;
-import com.google.common.collect.ImmutableList;
 
+import java.util.List;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -30,12 +30,12 @@ import java.util.Objects;
  */
 public final class VnodeRepairStatesImpl implements VnodeRepairStates // CPD-OFF: builder/immutable-list boilerplate is intentionally near-identical to SubRangeRepairStates; kept as separate types for clarity rather than merged
 {
-    private final ImmutableList<VnodeRepairState> myVnodeRepairStatuses;
+    private final List<VnodeRepairState> myVnodeRepairStatuses;
     private static final float DEFAULT_LOAD_FACTOR = 0.75f;
 
     private VnodeRepairStatesImpl(final Builder builder)
     {
-        myVnodeRepairStatuses = ImmutableList.copyOf(builder.myVnodeRepairStates.values());
+        myVnodeRepairStatuses = List.copyOf(builder.myVnodeRepairStates.values());
     }
 
     @Override

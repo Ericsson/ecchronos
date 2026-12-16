@@ -79,7 +79,6 @@ com.ericsson.bss.cassandra.ecchronos.utils
 
 | Dependency | Purpose |
 |---|---|
-| Guava | `AbstractIterator` base for `ManyToOneIterator` |
 | SLF4J | Logging in `ReverseDNS` |
 
 All other modules depend on `utils-agent`. It has no internal module dependencies.

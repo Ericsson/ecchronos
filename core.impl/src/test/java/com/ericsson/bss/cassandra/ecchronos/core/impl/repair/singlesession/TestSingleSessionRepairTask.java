@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.singlesession;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import static com.ericsson.bss.cassandra.ecchronos.core.impl.table.MockTableReferenceFactory.tableReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -40,7 +41,6 @@ import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.ScheduledJobException;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.TransientRepairException;
-import com.google.common.collect.ImmutableSet;
 
 import java.lang.reflect.Method;
 import java.util.LinkedHashSet;
@@ -92,7 +92,7 @@ public class TestSingleSessionRepairTask
                 .withParallelism(RepairParallelism.PARALLEL)
                 .withRepairType(RepairType.PRIMARY_RANGE)
                 .build();
-        myParticipants = ImmutableSet.of(mock(DriverNode.class));
+        myParticipants = OrderedCollections.setOf(mock(DriverNode.class));
     }
 
     private SingleSessionRepairTask newTask()

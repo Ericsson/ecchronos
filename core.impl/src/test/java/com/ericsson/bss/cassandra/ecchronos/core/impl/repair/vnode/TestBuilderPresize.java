@@ -14,10 +14,10 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairState;
-import com.google.common.collect.ImmutableSet;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
@@ -46,7 +46,7 @@ public class TestBuilderPresize
     public void testVnodeBuilderSingleEntry()
     {
         VnodeRepairState vnode = new VnodeRepairState(new LongTokenRange(0, 100),
-                ImmutableSet.of(mockNode), 1000L);
+                OrderedCollections.setOf(mockNode), 1000L);
 
         VnodeRepairStatesImpl states = VnodeRepairStatesImpl.newBuilder(Collections.singletonList(vnode)).build();
 
@@ -99,7 +99,7 @@ public class TestBuilderPresize
     public void testSubRangeBuilderSingleEntry()
     {
         VnodeRepairState vnode = new VnodeRepairState(new LongTokenRange(0, 100),
-                ImmutableSet.of(mockNode), 1000L);
+                OrderedCollections.setOf(mockNode), 1000L);
 
         SubRangeRepairStates states = SubRangeRepairStates.newBuilder(Collections.singletonList(vnode)).build();
 
@@ -132,7 +132,7 @@ public class TestBuilderPresize
         for (int i = 0; i < count; i++)
         {
             vnodes.add(new VnodeRepairState(new LongTokenRange(i * 100L, (i + 1) * 100L),
-                    ImmutableSet.of(mockNode), 1000L + i));
+                    OrderedCollections.setOf(mockNode), 1000L + i));
         }
         return vnodes;
     }

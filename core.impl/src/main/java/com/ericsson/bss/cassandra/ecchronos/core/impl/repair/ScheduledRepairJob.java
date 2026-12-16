@@ -23,7 +23,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.ScheduledRepai
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairPolicy;
-import com.google.common.base.Preconditions;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -66,12 +65,12 @@ public abstract class ScheduledRepairJob extends ScheduledJob
             final RepairLockType repairLockType)
     {
         super(configuration, nodeID);
-        myTableReference = Preconditions.checkNotNull(tableReference, "Table reference must be set");
-        myJmxProxyFactory = Preconditions.checkNotNull(jmxProxyFactory, "JMX proxy factory must be set");
-        myRepairConfiguration = Preconditions.checkNotNull(repairConfiguration, "Repair configuration must be set");
-        myRepairPolicies = Preconditions.checkNotNull(repairPolicies, "Repair policies must be set");
-        myTableRepairMetrics = Preconditions.checkNotNull(tableRepairMetrics, "Table repair metrics must be set");
-        myRepairLockType = Preconditions.checkNotNull(repairLockType, "Repair lock type must be set");
+        myTableReference = Objects.requireNonNull(tableReference, "Table reference must be set");
+        myJmxProxyFactory = Objects.requireNonNull(jmxProxyFactory, "JMX proxy factory must be set");
+        myRepairConfiguration = Objects.requireNonNull(repairConfiguration, "Repair configuration must be set");
+        myRepairPolicies = Objects.requireNonNull(repairPolicies, "Repair policies must be set");
+        myTableRepairMetrics = Objects.requireNonNull(tableRepairMetrics, "Table repair metrics must be set");
+        myRepairLockType = Objects.requireNonNull(repairLockType, "Repair lock type must be set");
     }
 
     /**
@@ -99,12 +98,12 @@ public abstract class ScheduledRepairJob extends ScheduledJob
             final RepairLockType repairLockType)
     {
         super(configuration, jobId, nodeID);
-        myTableReference = Preconditions.checkNotNull(tableReference, "Table reference must be set");
-        myJmxProxyFactory = Preconditions.checkNotNull(jmxProxyFactory, "JMX proxy factory must be set");
-        myRepairConfiguration = Preconditions.checkNotNull(repairConfiguration, "Repair configuration must be set");
-        myRepairPolicies = Preconditions.checkNotNull(repairPolicies, "Repair policies must be set");
-        myTableRepairMetrics = Preconditions.checkNotNull(tableRepairMetrics, "Table repair metrics must be set");
-        myRepairLockType = Preconditions.checkNotNull(repairLockType, "Repair lock type must be set");
+        myTableReference = Objects.requireNonNull(tableReference, "Table reference must be set");
+        myJmxProxyFactory = Objects.requireNonNull(jmxProxyFactory, "JMX proxy factory must be set");
+        myRepairConfiguration = Objects.requireNonNull(repairConfiguration, "Repair configuration must be set");
+        myRepairPolicies = Objects.requireNonNull(repairPolicies, "Repair policies must be set");
+        myTableRepairMetrics = Objects.requireNonNull(tableRepairMetrics, "Table repair metrics must be set");
+        myRepairLockType = Objects.requireNonNull(repairLockType, "Repair lock type must be set");
     }
 
     /**

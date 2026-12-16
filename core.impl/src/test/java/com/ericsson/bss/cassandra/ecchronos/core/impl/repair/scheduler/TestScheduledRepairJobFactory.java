@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.scheduler;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -43,7 +44,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableStorageStates;
 import com.ericsson.bss.cassandra.ecchronos.data.repairhistory.RepairHistoryService;
 import com.ericsson.bss.cassandra.ecchronos.fm.RepairFaultReporter;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.collect.ImmutableSet;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -69,7 +69,7 @@ import static org.mockito.Mockito.when;
 public class TestScheduledRepairJobFactory
 {
     private static final TableReference TABLE_REFERENCE = tableReference("keyspace", "table1");
-    private static final VnodeRepairState VNODE_REPAIR_STATE = TestUtils.createVnodeRepairState(1, 2, ImmutableSet.of(), System.currentTimeMillis());
+    private static final VnodeRepairState VNODE_REPAIR_STATE = TestUtils.createVnodeRepairState(1, 2, OrderedCollections.setOf(), System.currentTimeMillis());
 
     @Mock
     private DistributedJmxProxyFactory myJmxProxyFactory;
@@ -267,7 +267,7 @@ public class TestScheduledRepairJobFactory
     public void testAllReplicatedRangesJobWarnsAboutAListedDataCenterTheTableIsNotReplicatedTo()
     {
         DriverNode dc1 = replicaIn("dc1");
-        Mockito.when(myReplicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(dc1));
+        Mockito.when(myReplicationState.getReplicas(any(), any())).thenReturn(OrderedCollections.setOf(dc1));
         RepairConfiguration config = RepairConfiguration.newBuilder()
                 .withRepairType(RepairType.ALL_REPLICATED_RANGES)
                 .withDataCenters(java.util.List.of("dc1", "dcMisspelled"))
@@ -283,7 +283,7 @@ public class TestScheduledRepairJobFactory
     {
         DriverNode dc1 = replicaIn("dc1");
         DriverNode dc2 = replicaIn("dc2");
-        Mockito.when(myReplicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(dc1, dc2));
+        Mockito.when(myReplicationState.getReplicas(any(), any())).thenReturn(OrderedCollections.setOf(dc1, dc2));
         RepairConfiguration config = RepairConfiguration.newBuilder()
                 .withRepairType(RepairType.ALL_REPLICATED_RANGES)
                 .withDataCenters(java.util.List.of("dc2"))

@@ -22,7 +22,7 @@ import com.ericsson.bss.cassandra.ecchronos.core.repair.multithread.RepairEvent;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.multithread.SetupEvent;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.multithread.TableCreatedEvent;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.multithread.TableDroppedEvent;
-import com.google.common.annotations.VisibleForTesting;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.concurrent.BlockingQueue;

@@ -26,7 +26,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReferenceFactory;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.collect.ImmutableSet;
 import java.util.Map;
 import org.junit.After;
 import org.junit.Before;
@@ -283,7 +282,7 @@ public class TestOnDemandStatus extends AbstractCassandraContainerTest
         UUID jobId = UUID.randomUUID();
         int hashValue = 1;
         TableReference tableReference = myTableReferenceFactory.forTable(KEYSPACE_NAME, TEST_TABLE_NAME);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenMap = new HashMap<>();
         when(myReplicationState.getTokenRangeToReplicas(tableReference, getNativeConnectionProvider().getNodes().get(0))).thenReturn(tokenMap);
 
         onDemandStatus.addNewJob(myHostId, jobId, tableReference, hashValue, RepairType.VNODE);
@@ -317,7 +316,7 @@ public class TestOnDemandStatus extends AbstractCassandraContainerTest
 
         OnDemandStatus onDemandStatus = new OnDemandStatus(getNativeConnectionProvider());
         UUID jobId = UUID.randomUUID();
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenMap = new HashMap<>();
         when(myReplicationState.getTokenRangeToReplicas(droppedTableReference,
                 getNativeConnectionProvider().getNodes().get(0))).thenReturn(tokenMap);
         onDemandStatus.addNewJob(myHostId, jobId, droppedTableReference, 1, RepairType.VNODE);
@@ -361,7 +360,7 @@ public class TestOnDemandStatus extends AbstractCassandraContainerTest
         OnDemandStatus onDemandStatus = new OnDemandStatus(getNativeConnectionProvider());
 
         TableReference tableReference = myTableReferenceFactory.forTable(KEYSPACE_NAME, TEST_TABLE_NAME);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenMap = new HashMap<>();
         when(myReplicationState.getTokenRangeToReplicas(tableReference,
                 getNativeConnectionProvider().getNodes().get(0))).thenReturn(tokenMap);
 
@@ -398,7 +397,7 @@ public class TestOnDemandStatus extends AbstractCassandraContainerTest
         UUID jobId = UUID.randomUUID();
         int hashValue = 1;
         TableReference tableReference = myTableReferenceFactory.forTable(KEYSPACE_NAME, TEST_TABLE_NAME);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenMap = new HashMap<>();
         when(myReplicationState.getTokenRangeToReplicas(tableReference, getNativeConnectionProvider().getNodes().get(0))).thenReturn(tokenMap);
 
         onDemandStatus.addNewJob(myHostId, jobId, tableReference, hashValue, RepairType.VNODE);
@@ -425,7 +424,7 @@ public class TestOnDemandStatus extends AbstractCassandraContainerTest
         UUID jobId = UUID.randomUUID();
         int hashValue = 1;
         TableReference tableReference = myTableReferenceFactory.forTable(KEYSPACE_NAME, TEST_TABLE_NAME);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenMap = new HashMap<>();
         when(myReplicationState.getTokenRangeToReplicas(tableReference, getNativeConnectionProvider().getNodes().get(0))).thenReturn(tokenMap);
         onDemandStatus.addNewJob(myHostId, jobId, tableReference, hashValue, RepairType.VNODE);
 
@@ -446,7 +445,7 @@ public class TestOnDemandStatus extends AbstractCassandraContainerTest
         UUID jobId = UUID.randomUUID();
         int hashValue = 1;
         TableReference tableReference = myTableReferenceFactory.forTable(KEYSPACE_NAME, TEST_TABLE_NAME);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenMap = new HashMap<>();
         when(myReplicationState.getTokenRangeToReplicas(tableReference, getNativeConnectionProvider().getNodes().get(0))).thenReturn(tokenMap);
         onDemandStatus.addNewJob(myHostId, jobId, tableReference, hashValue, RepairType.VNODE);
 
@@ -476,7 +475,7 @@ public class TestOnDemandStatus extends AbstractCassandraContainerTest
         UUID jobId = UUID.randomUUID();
         int hashValue = 1;
         TableReference tableReference = myTableReferenceFactory.forTable(KEYSPACE_NAME, TEST_TABLE_NAME);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenMap = new HashMap<>();
         when(myReplicationState.getTokenRangeToReplicas(tableReference, getNativeConnectionProvider().getNodes().get(0))).thenReturn(tokenMap);
         onDemandStatus.addNewJob(myHostId, jobId, tableReference, hashValue, RepairType.VNODE);
 
@@ -500,7 +499,7 @@ public class TestOnDemandStatus extends AbstractCassandraContainerTest
         UUID jobId = UUID.randomUUID();
         int hashValue = 1;
         TableReference tableReference = myTableReferenceFactory.forTable(KEYSPACE_NAME, TEST_TABLE_NAME);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenMap = new HashMap<>();
         when(myReplicationState.getTokenRangeToReplicas(tableReference, getNativeConnectionProvider().getNodes().get(0))).thenReturn(tokenMap);
         onDemandStatus.addNewJob(myHostId, jobId, tableReference, hashValue, RepairType.VNODE);
 
@@ -534,7 +533,7 @@ public class TestOnDemandStatus extends AbstractCassandraContainerTest
         UUID jobId = UUID.randomUUID();
         int hashValue = 1;
         TableReference tableReference = myTableReferenceFactory.forTable(KEYSPACE_NAME, TEST_TABLE_NAME);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenMap = new HashMap<>();
         when(myReplicationState.getTokenRangeToReplicas(tableReference, getNativeConnectionProvider().getNodes().get(0))).thenReturn(tokenMap);
 
         onDemandStatus.addNewJob(myHostId, jobId, tableReference, hashValue, RepairType.VNODE);
@@ -561,7 +560,7 @@ public class TestOnDemandStatus extends AbstractCassandraContainerTest
         UUID jobId = UUID.randomUUID();
         int hashValue = 1;
         TableReference tableReference = myTableReferenceFactory.forTable(KEYSPACE_NAME, TEST_TABLE_NAME);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenMap = new HashMap<>();
         when(myReplicationState.getTokenRangeToReplicas(tableReference, getNativeConnectionProvider().getNodes().get(0))).thenReturn(tokenMap);
         onDemandStatus.addNewJob(myHostId, jobId, tableReference, hashValue, RepairType.VNODE);
 
@@ -582,7 +581,7 @@ public class TestOnDemandStatus extends AbstractCassandraContainerTest
         UUID jobId = UUID.randomUUID();
         int hashValue = 1;
         TableReference tableReference = myTableReferenceFactory.forTable(KEYSPACE_NAME, TEST_TABLE_NAME);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenMap = new HashMap<>();
         when(myReplicationState.getTokenRangeToReplicas(tableReference, getNativeConnectionProvider().getNodes().get(0))).thenReturn(tokenMap);
         onDemandStatus.addNewJob(myHostId, jobId, tableReference, hashValue, RepairType.VNODE);
 
@@ -612,7 +611,7 @@ public class TestOnDemandStatus extends AbstractCassandraContainerTest
         UUID jobId = UUID.randomUUID();
         int hashValue = 1;
         TableReference tableReference = myTableReferenceFactory.forTable(KEYSPACE_NAME, TEST_TABLE_NAME);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenMap = new HashMap<>();
         when(myReplicationState.getTokenRangeToReplicas(tableReference, getNativeConnectionProvider().getNodes().get(0))).thenReturn(tokenMap);
         onDemandStatus.addNewJob(myHostId, jobId, tableReference, hashValue, RepairType.VNODE);
 
@@ -643,7 +642,7 @@ public class TestOnDemandStatus extends AbstractCassandraContainerTest
         UUID jobId = UUID.randomUUID();
         int hashValue = 1;
         TableReference tableReference = myTableReferenceFactory.forTable(KEYSPACE_NAME, TEST_TABLE_NAME);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenMap = new HashMap<>();
         when(myReplicationState.getTokenRangeToReplicas(tableReference, getNativeConnectionProvider().getNodes().get(0))).thenReturn(tokenMap);
         onDemandStatus.addNewJob(myHostId, jobId, tableReference, hashValue, RepairType.VNODE);
 

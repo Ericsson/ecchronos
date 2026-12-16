@@ -14,8 +14,8 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.state;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
-import com.google.common.collect.ImmutableSet;
 import nl.jqno.equalsverifier.EqualsVerifier;
 import org.junit.Test;
 
@@ -32,7 +32,7 @@ public class TestVnodeRepairState
         DriverNode node2 = mock(DriverNode.class);
         DriverNode node3 = mock(DriverNode.class);
 
-        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, ImmutableSet.of(node1, node2, node3), VnodeRepairState.UNREPAIRED);
+        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, OrderedCollections.setOf(node1, node2, node3), VnodeRepairState.UNREPAIRED);
 
         assertThat(vnodeRepairState.getReplicas()).containsExactlyInAnyOrder(node1, node2, node3);
         assertThat(vnodeRepairState.getTokenRange()).isEqualTo(range);
@@ -49,7 +49,7 @@ public class TestVnodeRepairState
         DriverNode node3 = mock(DriverNode.class);
         long repairedAt = 1234L;
 
-        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, ImmutableSet.of(node1, node2, node3), repairedAt);
+        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, OrderedCollections.setOf(node1, node2, node3), repairedAt);
 
         assertThat(vnodeRepairState.lastRepairedAt()).isEqualTo(repairedAt);
     }
@@ -62,8 +62,8 @@ public class TestVnodeRepairState
         DriverNode node2 = mock(DriverNode.class);
         DriverNode node3 = mock(DriverNode.class);
 
-        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, ImmutableSet.of(node1, node2), VnodeRepairState.UNREPAIRED);
-        VnodeRepairState otherVnodeRepairState = new VnodeRepairState(range, ImmutableSet.of(node1, node3), VnodeRepairState.UNREPAIRED);
+        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, OrderedCollections.setOf(node1, node2), VnodeRepairState.UNREPAIRED);
+        VnodeRepairState otherVnodeRepairState = new VnodeRepairState(range, OrderedCollections.setOf(node1, node3), VnodeRepairState.UNREPAIRED);
 
         assertThat(vnodeRepairState.isSameVnode(otherVnodeRepairState)).isFalse();
     }
@@ -77,8 +77,8 @@ public class TestVnodeRepairState
         DriverNode node2 = mock(DriverNode.class);
         DriverNode node3 = mock(DriverNode.class);
 
-        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, ImmutableSet.of(node1, node2, node3), VnodeRepairState.UNREPAIRED);
-        VnodeRepairState otherVnodeRepairState = new VnodeRepairState(otherRange, ImmutableSet.of(node1, node2, node3), VnodeRepairState.UNREPAIRED);
+        VnodeRepairState vnodeRepairState = new VnodeRepairState(range, OrderedCollections.setOf(node1, node2, node3), VnodeRepairState.UNREPAIRED);
+        VnodeRepairState otherVnodeRepairState = new VnodeRepairState(otherRange, OrderedCollections.setOf(node1, node2, node3), VnodeRepairState.UNREPAIRED);
 
         assertThat(vnodeRepairState.isSameVnode(otherVnodeRepairState)).isFalse();
     }
@@ -87,7 +87,6 @@ public class TestVnodeRepairState
     public void testEqualsContract()
     {
         EqualsVerifier.forClass(VnodeRepairState.class)
-                .withPrefabValues(ImmutableSet.class, ImmutableSet.of(1), ImmutableSet.of(2))
                 .usingGetClass()
                 .verify();
     }
@@ -98,7 +97,7 @@ public class TestVnodeRepairState
         LongTokenRange range = new LongTokenRange(1, 2);
         DriverNode node1 = mock(DriverNode.class);
 
-        VnodeRepairState state = new VnodeRepairState(range, ImmutableSet.of(node1), 1000L, 1500L);
+        VnodeRepairState state = new VnodeRepairState(range, OrderedCollections.setOf(node1), 1000L, 1500L);
 
         assertThat(state.getRepairTime()).isEqualTo(500L);
     }
@@ -109,7 +108,7 @@ public class TestVnodeRepairState
         LongTokenRange range = new LongTokenRange(1, 2);
         DriverNode node1 = mock(DriverNode.class);
 
-        VnodeRepairState state = new VnodeRepairState(range, ImmutableSet.of(node1), 1000L);
+        VnodeRepairState state = new VnodeRepairState(range, OrderedCollections.setOf(node1), 1000L);
 
         assertThat(state.getRepairTime()).isEqualTo(0L);
     }
@@ -120,7 +119,7 @@ public class TestVnodeRepairState
         LongTokenRange range = new LongTokenRange(1, 2);
         DriverNode node1 = mock(DriverNode.class);
 
-        VnodeRepairState state = new VnodeRepairState(range, ImmutableSet.of(node1), 1000L, VnodeRepairState.UNREPAIRED);
+        VnodeRepairState state = new VnodeRepairState(range, OrderedCollections.setOf(node1), 1000L, VnodeRepairState.UNREPAIRED);
 
         assertThat(state.getRepairTime()).isEqualTo(0L);
     }
@@ -131,7 +130,7 @@ public class TestVnodeRepairState
         LongTokenRange range = new LongTokenRange(1, 2);
         DriverNode node1 = mock(DriverNode.class);
 
-        VnodeRepairState state = new VnodeRepairState(range, ImmutableSet.of(node1), 1000L, 1500L, 500L);
+        VnodeRepairState state = new VnodeRepairState(range, OrderedCollections.setOf(node1), 1000L, 1500L, 500L);
 
         assertThat(state.getRepairTime()).isEqualTo(500L);
         assertThat(state.getStartedAt()).isEqualTo(1000L);

@@ -22,7 +22,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.metadata.Metadata;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReferenceFactory;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.EcChronosException;
-import com.google.common.base.Preconditions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -50,7 +49,7 @@ public class TableReferenceFactoryImpl implements TableReferenceFactory
      */
     public TableReferenceFactoryImpl(final CqlSession aSession)
     {
-        this.session = Preconditions.checkNotNull(aSession, "Session must be set");
+        this.session = Objects.requireNonNull(aSession, "Session must be set");
     }
 
     @Override

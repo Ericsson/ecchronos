@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode.VnodeRepairStatesImpl;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
@@ -24,10 +25,10 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairState;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairStates;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairParallelism;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.collect.ImmutableSet;
 import org.assertj.core.util.Preconditions;
 import org.mockito.internal.util.collections.Sets;
 
+import java.util.Set;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -73,7 +74,7 @@ public class TestUtils
         private String table;
         private long lastRepairedAt = 0;
         private long repairInterval = 0;
-        private ImmutableSet<DriverNode> replicas = ImmutableSet.of();
+        private Set<DriverNode> replicas = OrderedCollections.setOf();
         private LongTokenRange longTokenRange = new LongTokenRange(1, 2);
         private Collection<VnodeRepairState> vnodeRepairStateSet;
         private RepairConfiguration repairConfiguration;
@@ -170,13 +171,13 @@ public class TestUtils
 
 
 
-    public static VnodeRepairState createVnodeRepairState(long startToken, long endToken, ImmutableSet<DriverNode> replicas,
+    public static VnodeRepairState createVnodeRepairState(long startToken, long endToken, Set<DriverNode> replicas,
             long lastRepairedAt)
     {
         return createVnodeRepairState(new LongTokenRange(startToken, endToken), replicas, lastRepairedAt);
     }
 
-    public static VnodeRepairState createVnodeRepairState(LongTokenRange longTokenRange, ImmutableSet<DriverNode> replicas,
+    public static VnodeRepairState createVnodeRepairState(LongTokenRange longTokenRange, Set<DriverNode> replicas,
             long lastRepairedAt)
     {
         return new VnodeRepairState(longTokenRange, replicas, lastRepairedAt);

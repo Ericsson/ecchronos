@@ -20,7 +20,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.RepairedAt;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicaRepairGroup;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicaRepairGroupFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairState;
-import com.google.common.collect.ImmutableList;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -67,7 +66,7 @@ public final class VnodeRepairGroupFactory implements ReplicaRepairGroupFactory
                         .map(VnodeRepairState::getTokenRange)
                         .toList();
 
-                sortedRepairGroups.add(new ReplicaRepairGroup(replicas, ImmutableList.copyOf(commonVnodes),
+                sortedRepairGroups.add(new ReplicaRepairGroup(replicas, List.copyOf(commonVnodes),
                         repairedAt.getMinRepairedAt()));
             }
         }

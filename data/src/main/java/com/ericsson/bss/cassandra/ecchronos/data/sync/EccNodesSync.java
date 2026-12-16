@@ -25,11 +25,11 @@ import com.datastax.oss.driver.shaded.guava.common.annotations.VisibleForTesting
 import com.ericsson.bss.cassandra.ecchronos.connection.DistributedNativeConnectionProvider;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.sync.NodeStatus;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.EcChronosException;
-import com.google.common.base.Preconditions;
 
 import java.net.UnknownHostException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -80,11 +80,9 @@ public final class EccNodesSync
 
     private EccNodesSync(final Builder builder)
     {
-        mySession = Preconditions.checkNotNull(builder.mySession, "Session cannot be null");
-        myNativeConnectionProvider = Preconditions
-                .checkNotNull(builder.myNativeConnection, "Native Connection cannot be null");
-        Preconditions
-                .checkNotNull(myNativeConnectionProvider.getNodes(), "Nodes map cannot be null");
+        mySession = Objects.requireNonNull(builder.mySession, "Session cannot be null");
+        myNativeConnectionProvider = Objects.requireNonNull(builder.myNativeConnection, "Native Connection cannot be null");
+        Objects.requireNonNull(myNativeConnectionProvider.getNodes(), "Nodes map cannot be null");
         myCreateStatement = mySession.prepare(QueryBuilder.insertInto(KEYSPACE_NAME, TABLE_NAME)
                 .value(COLUMN_ECCHRONOS_ID, bindMarker())
                 .value(COLUMN_DC_NAME, bindMarker())
