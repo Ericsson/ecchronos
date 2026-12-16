@@ -315,6 +315,12 @@
                         <groupId>org.jspecify</groupId>
                         <artifactId>jspecify</artifactId>
                     </exclusion>
+                    <!-- Bundles ~730 shaded protobuf classes (1.9 MB). ecChronos only serves the text and
+                         OpenMetrics formats, which live in prometheus-metrics-exposition-textformats. -->
+                    <exclusion>
+                        <groupId>io.prometheus</groupId>
+                        <artifactId>prometheus-metrics-exposition-formats</artifactId>
+                    </exclusion>
                 </exclusions>
             </dependency>
 
@@ -338,7 +344,7 @@
 
             <dependency>
                 <groupId>io.prometheus</groupId>
-                <artifactId>prometheus-metrics-exposition-formats</artifactId>
+                <artifactId>prometheus-metrics-exposition-textformats</artifactId>
                 <version>${io.prometheus.prometheus-metrics.version}</version>
             </dependency>
 

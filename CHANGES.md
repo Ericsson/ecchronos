@@ -2,6 +2,8 @@
 
 ## Version 1.1.5
 
+* Reduce the size of the release by about 1.8 MB: depend on `prometheus-metrics-exposition-textformats` instead of `prometheus-metrics-exposition-formats`, and exclude the latter from `micrometer-registry-prometheus`. The removed jar bundles about 730 shaded protobuf classes that ecChronos does not use, as `/metrics` only serves the Prometheus text and OpenMetrics formats, which are unchanged. The Prometheus protobuf format is not available, and asking the registry for it fails with `UnsupportedOperationException`
+
 ## Version 1.1.4
 
 * Reject a repair `interval` of 0 or less in `ecc.yml` and `schedule.yml`, instead of repairing the table continuously. Use `enabled: false` to disable repair of a table - Issue #2029
