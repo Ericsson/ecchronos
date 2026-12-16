@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.locks;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -22,9 +23,8 @@ import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.RepairResource;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicaRepairGroup;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableSet;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -58,7 +58,7 @@ public class TestIncrementalRepairResourceFactory
         DriverNode nodeB = mockNode("DC1", nodeIdB);
 
         ReplicaRepairGroup group = new ReplicaRepairGroup(
-                ImmutableSet.of(nodeA, nodeB), ImmutableList.of(), 0L);
+                OrderedCollections.setOf(nodeA, nodeB), List.of(), 0L);
 
         IncrementalRepairResourceFactory factory =
                 new IncrementalRepairResourceFactory(mockTable("ks", "tbl"));
@@ -90,7 +90,7 @@ public class TestIncrementalRepairResourceFactory
     {
         DriverNode node = mockNode("DC1", UUID.randomUUID());
         ReplicaRepairGroup group = new ReplicaRepairGroup(
-                ImmutableSet.of(node), ImmutableList.of(), 0L);
+                OrderedCollections.setOf(node), List.of(), 0L);
 
         Set<RepairResource> resourcesTbl1 =
                 new IncrementalRepairResourceFactory(mockTable("ks", "tbl1")).getRepairResources(group);
@@ -109,8 +109,8 @@ public class TestIncrementalRepairResourceFactory
     {
         DriverNode nodeA = mockNode("DC1", UUID.randomUUID());
         DriverNode nodeB = mockNode("DC1", UUID.randomUUID());
-        ReplicaRepairGroup groupA = new ReplicaRepairGroup(ImmutableSet.of(nodeA), ImmutableList.of(), 0L);
-        ReplicaRepairGroup groupB = new ReplicaRepairGroup(ImmutableSet.of(nodeB), ImmutableList.of(), 0L);
+        ReplicaRepairGroup groupA = new ReplicaRepairGroup(OrderedCollections.setOf(nodeA), List.of(), 0L);
+        ReplicaRepairGroup groupB = new ReplicaRepairGroup(OrderedCollections.setOf(nodeB), List.of(), 0L);
 
         Set<RepairResource> resourcesA =
                 new IncrementalRepairResourceFactory(mockTable("ks", "tbl")).getRepairResources(groupA);
@@ -130,7 +130,7 @@ public class TestIncrementalRepairResourceFactory
         DriverNode nodeDc1 = mockNode("DC1", UUID.randomUUID());
         DriverNode nodeDc2 = mockNode("DC2", UUID.randomUUID());
         ReplicaRepairGroup group = new ReplicaRepairGroup(
-                ImmutableSet.of(nodeDc1, nodeDc2), ImmutableList.of(), 0L);
+                OrderedCollections.setOf(nodeDc1, nodeDc2), List.of(), 0L);
 
         Set<RepairResource> resources =
                 new IncrementalRepairResourceFactory(mockTable("ks", "tbl")).getRepairResources(group);
@@ -151,8 +151,8 @@ public class TestIncrementalRepairResourceFactory
         // so the correctness lock serializes across datacenters.
         DriverNode nodeDc1 = mockNode("DC1", UUID.randomUUID());
         DriverNode nodeDc2 = mockNode("DC2", UUID.randomUUID());
-        ReplicaRepairGroup groupDc1 = new ReplicaRepairGroup(ImmutableSet.of(nodeDc1), ImmutableList.of(), 0L);
-        ReplicaRepairGroup groupDc2 = new ReplicaRepairGroup(ImmutableSet.of(nodeDc2), ImmutableList.of(), 0L);
+        ReplicaRepairGroup groupDc1 = new ReplicaRepairGroup(OrderedCollections.setOf(nodeDc1), List.of(), 0L);
+        ReplicaRepairGroup groupDc2 = new ReplicaRepairGroup(OrderedCollections.setOf(nodeDc2), List.of(), 0L);
 
         RepairResource tableDc1 = new IncrementalRepairResourceFactory(mockTable("ks", "tbl"))
                 .getRepairResources(groupDc1).stream()
@@ -168,7 +168,7 @@ public class TestIncrementalRepairResourceFactory
     public void testSameTableNameDifferentKeyspacesDoNotCollide()
     {
         DriverNode node = mockNode("DC1", UUID.randomUUID());
-        ReplicaRepairGroup group = new ReplicaRepairGroup(ImmutableSet.of(node), ImmutableList.of(), 0L);
+        ReplicaRepairGroup group = new ReplicaRepairGroup(OrderedCollections.setOf(node), List.of(), 0L);
 
         RepairResource ks1Table = new IncrementalRepairResourceFactory(mockTable("ks1", "tbl"))
                 .getRepairResources(group).stream()

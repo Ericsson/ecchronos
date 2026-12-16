@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.singlesession;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import static com.ericsson.bss.cassandra.ecchronos.core.impl.table.MockTableReferenceFactory.tableReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -42,7 +43,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.collect.ImmutableSet;
 
 import java.util.Collection;
 import java.util.Iterator;
@@ -133,7 +133,7 @@ public class TestSingleSessionOnDemandRepairJob
     public void testAllReplicatedRangesJobRepairsWithAnAllReplicatedRangesTask() throws Exception
     {
         when(myOngoingJob.getRepairType()).thenReturn(RepairType.ALL_REPLICATED_RANGES);
-        when(myReplicationState.getReplicas(myTableReference, myNode)).thenReturn(ImmutableSet.of(mock(DriverNode.class)));
+        when(myReplicationState.getReplicas(myTableReference, myNode)).thenReturn(OrderedCollections.setOf(mock(DriverNode.class)));
         when(myJmxProxyFactory.getMaxWaitTimeInMinutes()).thenReturn(40);
         SingleSessionOnDemandRepairJob repairJob = new SingleSessionOnDemandRepairJob.Builder()
                 .withJmxProxyFactory(myJmxProxyFactory)
@@ -180,7 +180,7 @@ public class TestSingleSessionOnDemandRepairJob
     public void testThereIsOneHighestPriorityRepairGroupWithOnePrimaryRangeTask()
     {
         DriverNode replica = mock(DriverNode.class);
-        when(myReplicationState.getReplicas(myTableReference, myNode)).thenReturn(ImmutableSet.of(replica));
+        when(myReplicationState.getReplicas(myTableReference, myNode)).thenReturn(OrderedCollections.setOf(replica));
         SingleSessionOnDemandRepairJob repairJob = job();
 
         Iterator<ScheduledTask> iterator = repairJob.iterator();

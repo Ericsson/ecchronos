@@ -15,12 +15,12 @@
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode;
 
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
-import com.google.common.collect.ImmutableSet;
 
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Interns {@link ImmutableSet} instances of {@link DriverNode} so that identical replica
+ * Interns {@link Set} instances of {@link DriverNode} so that identical replica
  * combinations share the same object reference across the application lifecycle.
  * <p>
  * In a typical cluster with RF=3 and 6 nodes, there are at most 20 unique replica set
@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ReplicaSetCache
 {
-    private final ConcurrentHashMap<ImmutableSet<DriverNode>, ImmutableSet<DriverNode>> myCache
+    private final ConcurrentHashMap<Set<DriverNode>, Set<DriverNode>> myCache
             = new ConcurrentHashMap<>();
 
     /**
@@ -48,7 +48,7 @@ public class ReplicaSetCache
      * @param replicas The replica set to intern.
      * @return A shared instance equal to the input.
      */
-    public ImmutableSet<DriverNode> intern(final ImmutableSet<DriverNode> replicas)
+    public Set<DriverNode> intern(final Set<DriverNode> replicas)
     {
         return myCache.computeIfAbsent(replicas, k -> k);
     }

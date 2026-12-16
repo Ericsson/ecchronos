@@ -20,7 +20,7 @@ import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 
-import com.google.common.collect.AbstractIterator;
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.AbstractIterator;
 
 /**
  * An iterator that takes multiple iterables and merge them together into one iterator by sorting the elements based on

@@ -18,7 +18,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 | `utils-agent` | `RepairStatus`, `RepairType`, `RepairParallelism`, exceptions |
 | Cassandra Java Driver | `Node`, `TokenRange`, driver metadata types |
 | Micrometer | Gauge and metric registration |
-| Guava | `ImmutableSet`, `ImmutableList` |
 | Jakarta Validation | `@NotNull` and other bean validation annotations |
 | Caffeine | Cache interfaces |
 

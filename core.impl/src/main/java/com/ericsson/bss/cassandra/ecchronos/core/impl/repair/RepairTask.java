@@ -24,12 +24,12 @@ import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.RepairAsyncTransportException;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.ScheduledJobException;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.TransientRepairException;
-import com.google.common.annotations.VisibleForTesting;
-import com.google.common.base.Preconditions;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -74,9 +74,9 @@ public abstract class RepairTask
     )
     {
         nodeID = currentNodeID;
-        myJmxProxyFactory = Preconditions.checkNotNull(jmxProxyFactory, "Jmx proxy factory must be set");
-        myTableReference = Preconditions.checkNotNull(tableReference, "Table reference must be set");
-        myRepairConfiguration = Preconditions.checkNotNull(repairConfiguration, "Repair configuration must be set");
+        myJmxProxyFactory = Objects.requireNonNull(jmxProxyFactory, "Jmx proxy factory must be set");
+        myTableReference = Objects.requireNonNull(tableReference, "Table reference must be set");
+        myRepairConfiguration = Objects.requireNonNull(repairConfiguration, "Repair configuration must be set");
         myTableRepairMetrics = tableRepairMetrics;
 
         myNotificationHandler = new RepairNotificationHandler(

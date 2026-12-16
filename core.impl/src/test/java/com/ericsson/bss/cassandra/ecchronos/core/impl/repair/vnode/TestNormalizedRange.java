@@ -14,10 +14,10 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairState;
-import com.google.common.collect.ImmutableSet;
 import nl.jqno.equalsverifier.EqualsVerifier;
 import org.junit.Test;
 
@@ -345,6 +345,6 @@ public class TestNormalizedRange
 
     private VnodeRepairState withVnode(long start, long end, long startedAt, long finishedAt)
     {
-        return new VnodeRepairState(new LongTokenRange(start, end), ImmutableSet.of(), startedAt, finishedAt);
+        return new VnodeRepairState(new LongTokenRange(start, end), OrderedCollections.setOf(), startedAt, finishedAt);
     }
 }

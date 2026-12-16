@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.connection.DistributedJmxConnectionProvider;
 import com.ericsson.bss.cassandra.ecchronos.connection.DistributedNativeConnectionProvider;
@@ -22,7 +23,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode.ReplicaSetCac
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.ScheduleManager;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.data.sync.EccNodesSync;
-import com.google.common.collect.ImmutableSet;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -192,7 +192,7 @@ public class TestNodeLifecycleHandler
     {
         when(mockNativeProvider.confirmNodeValid(mockNode)).thenReturn(true);
         ReplicaSetCache cache = new ReplicaSetCache();
-        cache.intern(ImmutableSet.of());
+        cache.intern(OrderedCollections.setOf());
         assertThat(cache.size()).isEqualTo(1);
 
         NodeLifecycleHandler handlerWithCache = new NodeLifecycleHandler(mockEccNodesSync, mockJmxProvider,
@@ -208,7 +208,7 @@ public class TestNodeLifecycleHandler
     {
         when(mockNativeProvider.confirmNodeValid(mockNode)).thenReturn(true);
         ReplicaSetCache cache = new ReplicaSetCache();
-        cache.intern(ImmutableSet.of());
+        cache.intern(OrderedCollections.setOf());
         assertThat(cache.size()).isEqualTo(1);
 
         NodeLifecycleHandler handlerWithCache = new NodeLifecycleHandler(mockEccNodesSync, mockJmxProvider,

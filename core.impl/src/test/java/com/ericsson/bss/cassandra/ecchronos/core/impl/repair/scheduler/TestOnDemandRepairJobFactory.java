@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.scheduler;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -36,7 +37,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.collect.ImmutableSet;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -146,7 +146,7 @@ public class TestOnDemandRepairJobFactory
     public void testCreatePrimaryRangeJobFromOngoingJob()
     {
         when(myOngoingJob.getRepairType()).thenReturn(RepairType.PRIMARY_RANGE);
-        when(myReplicationState.getReplicas(TABLE_REFERENCE, myNode)).thenReturn(ImmutableSet.of(mock(DriverNode.class)));
+        when(myReplicationState.getReplicas(TABLE_REFERENCE, myNode)).thenReturn(OrderedCollections.setOf(mock(DriverNode.class)));
 
         OnDemandRepairJob job = myFactory.createFromOngoingJob(myOngoingJob);
 
@@ -159,7 +159,7 @@ public class TestOnDemandRepairJobFactory
     public void testCreateAllReplicatedRangesJobFromOngoingJob()
     {
         when(myOngoingJob.getRepairType()).thenReturn(RepairType.ALL_REPLICATED_RANGES);
-        when(myReplicationState.getReplicas(TABLE_REFERENCE, myNode)).thenReturn(ImmutableSet.of(mock(DriverNode.class)));
+        when(myReplicationState.getReplicas(TABLE_REFERENCE, myNode)).thenReturn(OrderedCollections.setOf(mock(DriverNode.class)));
 
         OnDemandRepairJob job = myFactory.createFromOngoingJob(myOngoingJob);
 
@@ -193,7 +193,7 @@ public class TestOnDemandRepairJobFactory
         DriverNode replica = mock(DriverNode.class);
         when(replica.getDatacenter()).thenReturn("dc1");
         when(myNode.getDatacenter()).thenReturn("dc1");
-        when(myReplicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(replica));
+        when(myReplicationState.getReplicas(any(), any())).thenReturn(OrderedCollections.setOf(replica));
         // On demand repairs use the global repair configuration.
         OnDemandRepairJobFactory factory = factoryWith(RepairConfiguration.newBuilder()
                 .withRepairType(RepairType.ALL_REPLICATED_RANGES)
@@ -211,7 +211,7 @@ public class TestOnDemandRepairJobFactory
         DriverNode replica = mock(DriverNode.class);
         when(replica.getDatacenter()).thenReturn("dc1");
         when(myNode.getDatacenter()).thenReturn("dc1");
-        when(myReplicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(replica));
+        when(myReplicationState.getReplicas(any(), any())).thenReturn(OrderedCollections.setOf(replica));
         OnDemandRepairJobFactory factory = factoryWith(RepairConfiguration.newBuilder()
                 .withRepairType(RepairType.ALL_REPLICATED_RANGES)
                 .withDataCenters(java.util.List.of("dcMisspelled"))
@@ -228,7 +228,7 @@ public class TestOnDemandRepairJobFactory
         DriverNode replica = mock(DriverNode.class);
         when(replica.getDatacenter()).thenReturn("dc1");
         when(myNode.getDatacenter()).thenReturn("dc1");
-        when(myReplicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(replica));
+        when(myReplicationState.getReplicas(any(), any())).thenReturn(OrderedCollections.setOf(replica));
         when(myOngoingJob.getRepairType()).thenReturn(RepairType.ALL_REPLICATED_RANGES);
         OnDemandRepairJobFactory factory = factoryWith(RepairConfiguration.newBuilder()
                 .withRepairType(RepairType.VNODE)
@@ -340,13 +340,13 @@ public class TestOnDemandRepairJobFactory
         DriverNode replica = mock(DriverNode.class);
         when(replica.getDatacenter()).thenReturn("dc1");
         when(myNode.getDatacenter()).thenReturn("dc1");
-        when(myReplicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(replica));
+        when(myReplicationState.getReplicas(any(), any())).thenReturn(OrderedCollections.setOf(replica));
     }
 
     @Test
     public void testNewAllReplicatedRangesJobChecksWhichRangesTheManagedNodesReach()
     {
-        when(myReplicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(mock(DriverNode.class)));
+        when(myReplicationState.getReplicas(any(), any())).thenReturn(OrderedCollections.setOf(mock(DriverNode.class)));
 
         myFactory.createNewJob(TABLE_REFERENCE, false, RepairType.ALL_REPLICATED_RANGES, myNodeId);
 
@@ -356,7 +356,7 @@ public class TestOnDemandRepairJobFactory
     @Test
     public void testNewJobsOfOtherRepairTypesDoNotCheckWhichRangesAreReached()
     {
-        when(myReplicationState.getReplicas(any(), any())).thenReturn(ImmutableSet.of(mock(DriverNode.class)));
+        when(myReplicationState.getReplicas(any(), any())).thenReturn(OrderedCollections.setOf(mock(DriverNode.class)));
 
         myFactory.createNewJob(TABLE_REFERENCE, false, RepairType.PRIMARY_RANGE, myNodeId);
 
@@ -367,7 +367,7 @@ public class TestOnDemandRepairJobFactory
     public void testCreateIncrementalJobFromOngoingJob()
     {
         when(myOngoingJob.getRepairType()).thenReturn(RepairType.INCREMENTAL);
-        when(myReplicationState.getReplicas(TABLE_REFERENCE, myNode)).thenReturn(ImmutableSet.of(mock(DriverNode.class)));
+        when(myReplicationState.getReplicas(TABLE_REFERENCE, myNode)).thenReturn(OrderedCollections.setOf(mock(DriverNode.class)));
 
         OnDemandRepairJob job = myFactory.createFromOngoingJob(myOngoingJob);
 
@@ -380,7 +380,7 @@ public class TestOnDemandRepairJobFactory
     {
         // Issue #1814: the factory forwards CassandraMetrics so Layer A confirmation is active on the on-demand path.
         when(myOngoingJob.getRepairType()).thenReturn(RepairType.INCREMENTAL);
-        when(myReplicationState.getReplicas(TABLE_REFERENCE, myNode)).thenReturn(ImmutableSet.of(mock(DriverNode.class)));
+        when(myReplicationState.getReplicas(TABLE_REFERENCE, myNode)).thenReturn(OrderedCollections.setOf(mock(DriverNode.class)));
 
         OnDemandRepairJobFactory factoryWithMetrics = OnDemandRepairJobFactory.builder()
                 .withJmxProxyFactory(myJmxProxyFactory)

@@ -19,7 +19,7 @@ import com.ericsson.bss.cassandra.ecchronos.core.repair.RepairResource;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.RepairResourceFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicaRepairGroup;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
-import com.google.common.base.Preconditions;
+import java.util.Objects;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -61,7 +61,7 @@ public class IncrementalRepairResourceFactory implements RepairResourceFactory
      */
     public IncrementalRepairResourceFactory(final TableReference tableReference)
     {
-        myTableReference = Preconditions.checkNotNull(tableReference, "Table reference must be set");
+        myTableReference = Objects.requireNonNull(tableReference, "Table reference must be set");
     }
 
     @Override

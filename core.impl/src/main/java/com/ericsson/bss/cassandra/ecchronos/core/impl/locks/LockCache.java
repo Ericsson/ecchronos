@@ -24,11 +24,11 @@ import jakarta.validation.constraints.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Objects;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
-import static com.google.common.base.Preconditions.checkNotNull;
 
 /**
  * A cache for lock acquisition failures. Prevents repeated lock attempts for resources
@@ -148,7 +148,7 @@ public final class LockCache
     {
         LockKey
         {
-            checkNotNull(resource);
+            Objects.requireNonNull(resource);
         }
     }
 }

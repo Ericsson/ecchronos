@@ -14,7 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.metrics;
 
-import com.google.common.annotations.VisibleForTesting;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 import io.micrometer.core.instrument.MeterRegistry;
 
 import java.time.LocalDateTime;

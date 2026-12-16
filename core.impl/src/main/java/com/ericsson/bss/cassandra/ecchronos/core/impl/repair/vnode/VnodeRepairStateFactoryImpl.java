@@ -26,7 +26,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairStateFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairStates;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
-import com.google.common.collect.ImmutableSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -108,7 +107,7 @@ public class VnodeRepairStateFactoryImpl implements VnodeRepairStateFactory
             final long iterationLookbackMs,
             final long coldStartLookbackMs)
     {
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRangeToReplicaMap
+        Map<LongTokenRange, Set<DriverNode>> tokenRangeToReplicaMap
                 = myReplicationState.getTokenRangeToReplicas(tableReference, node);
         long lastRepairedAt = previousLastRepairedAt(previous, tokenRangeToReplicaMap);
 
@@ -162,7 +161,7 @@ public class VnodeRepairStateFactoryImpl implements VnodeRepairStateFactory
             final long to,
             final long from)
     {
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRanges = myReplicationState.getTokenRanges(tableReference, node);
+        Map<LongTokenRange, Set<DriverNode>> tokenRanges = myReplicationState.getTokenRanges(tableReference, node);
         Set<DriverNode> allNodes = new HashSet<>();
         tokenRanges.values().forEach(n -> allNodes.addAll(n));
         List<RepairEntry> allRepairEntries = new ArrayList<>();
@@ -183,15 +182,15 @@ public class VnodeRepairStateFactoryImpl implements VnodeRepairStateFactory
     private VnodeRepairStates generateVnodeRepairStates(final long lastRepairedAt,
             final RepairStateSnapshot previous,
             final Iterator<RepairEntry> repairEntryIterator,
-            final Map<LongTokenRange, ImmutableSet<DriverNode>>
+            final Map<LongTokenRange, Set<DriverNode>>
                     tokenRangeToReplicaMap)
     {
         List<VnodeRepairState> vnodeRepairStatesBase = new ArrayList<>();
 
-        for (Map.Entry<LongTokenRange, ImmutableSet<DriverNode>> entry : tokenRangeToReplicaMap.entrySet())
+        for (Map.Entry<LongTokenRange, Set<DriverNode>> entry : tokenRangeToReplicaMap.entrySet())
         {
             LongTokenRange longTokenRange = entry.getKey();
-            ImmutableSet<DriverNode> replicas = myReplicaSetCache.intern(entry.getValue());
+            Set<DriverNode> replicas = myReplicaSetCache.intern(entry.getValue());
             vnodeRepairStatesBase.add(new VnodeRepairState(longTokenRange, replicas, lastRepairedAt));
         }
 
@@ -214,8 +213,8 @@ public class VnodeRepairStateFactoryImpl implements VnodeRepairStateFactory
         {
             RepairEntry repairEntry = repairEntryIterator.next();
             LongTokenRange longTokenRange = repairEntry.getRange();
-            ImmutableSet<DriverNode> rawReplicas = getReplicasForRange(longTokenRange, tokenRangeToReplicaMap);
-            ImmutableSet<DriverNode> replicas = rawReplicas != null ? myReplicaSetCache.intern(rawReplicas) : null;
+            Set<DriverNode> rawReplicas = getReplicasForRange(longTokenRange, tokenRangeToReplicaMap);
+            Set<DriverNode> replicas = rawReplicas != null ? myReplicaSetCache.intern(rawReplicas) : null;
 
             VnodeRepairState vnodeRepairState = new VnodeRepairState(longTokenRange,
                     replicas, repairEntry.getStartedAt(), repairEntry.getFinishedAt());
@@ -227,7 +226,7 @@ public class VnodeRepairStateFactoryImpl implements VnodeRepairStateFactory
     }
 
     private long previousLastRepairedAt(final RepairStateSnapshot previous,
-            final Map<LongTokenRange, ImmutableSet<DriverNode>> tokenToReplicaMap)
+            final Map<LongTokenRange, Set<DriverNode>> tokenToReplicaMap)
     {
         if (previous == null)
         {
@@ -256,7 +255,7 @@ public class VnodeRepairStateFactoryImpl implements VnodeRepairStateFactory
     }
 
     private boolean acceptRepairEntries(final RepairEntry repairEntry,
-            final Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRangeToReplicaMap)
+            final Map<LongTokenRange, Set<DriverNode>> tokenRangeToReplicaMap)
     {
         if (RepairStatus.SUCCESS != repairEntry.getStatus())
         {
@@ -266,7 +265,7 @@ public class VnodeRepairStateFactoryImpl implements VnodeRepairStateFactory
 
         LongTokenRange repairedRange = repairEntry.getRange();
 
-        ImmutableSet<DriverNode> nodes = getReplicasForRange(repairedRange, tokenRangeToReplicaMap);
+        Set<DriverNode> nodes = getReplicasForRange(repairedRange, tokenRangeToReplicaMap);
         if (nodes == null)
         {
             LOG.trace("Ignoring entry {}, replicas not present in tokenRangeToReplicas", repairEntry);
@@ -282,18 +281,18 @@ public class VnodeRepairStateFactoryImpl implements VnodeRepairStateFactory
         return true;
     }
 
-    private volatile Map<LongTokenRange, ImmutableSet<DriverNode>> myCachedTokenMap;
-    private volatile NavigableMap<Long, Map.Entry<LongTokenRange, ImmutableSet<DriverNode>>> myCachedRangeIndex;
+    private volatile Map<LongTokenRange, Set<DriverNode>> myCachedTokenMap;
+    private volatile NavigableMap<Long, Map.Entry<LongTokenRange, Set<DriverNode>>> myCachedRangeIndex;
 
-    private ImmutableSet<DriverNode> getReplicasForRange(final LongTokenRange range,
-            final Map<LongTokenRange, ImmutableSet<DriverNode>>
+    private Set<DriverNode> getReplicasForRange(final LongTokenRange range,
+            final Map<LongTokenRange, Set<DriverNode>>
                     tokenRangeToReplicaMap)
     {
-        ImmutableSet<DriverNode> nodes = tokenRangeToReplicaMap.get(range);
+        Set<DriverNode> nodes = tokenRangeToReplicaMap.get(range);
         if (nodes == null && useSubRanges)
         {
-            NavigableMap<Long, Map.Entry<LongTokenRange, ImmutableSet<DriverNode>>> rangeIndex = getRangeIndex(tokenRangeToReplicaMap);
-            Map.Entry<Long, Map.Entry<LongTokenRange, ImmutableSet<DriverNode>>> floor = rangeIndex.floorEntry(range.start);
+            NavigableMap<Long, Map.Entry<LongTokenRange, Set<DriverNode>>> rangeIndex = getRangeIndex(tokenRangeToReplicaMap);
+            Map.Entry<Long, Map.Entry<LongTokenRange, Set<DriverNode>>> floor = rangeIndex.floorEntry(range.start);
             if (floor != null && floor.getValue().getKey().isCovering(range))
             {
                 nodes = floor.getValue().getValue();
@@ -301,7 +300,7 @@ public class VnodeRepairStateFactoryImpl implements VnodeRepairStateFactory
             else
             {
                 // Handle wrap-around: the covering range may have the highest start token
-                Map.Entry<Long, Map.Entry<LongTokenRange, ImmutableSet<DriverNode>>> last = rangeIndex.lastEntry();
+                Map.Entry<Long, Map.Entry<LongTokenRange, Set<DriverNode>>> last = rangeIndex.lastEntry();
                 if (last != null && last.getValue().getKey().isCovering(range))
                 {
                     nodes = last.getValue().getValue();
@@ -312,15 +311,15 @@ public class VnodeRepairStateFactoryImpl implements VnodeRepairStateFactory
         return nodes;
     }
 
-    private NavigableMap<Long, Map.Entry<LongTokenRange, ImmutableSet<DriverNode>>> getRangeIndex(
-            final Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRangeToReplicaMap)
+    private NavigableMap<Long, Map.Entry<LongTokenRange, Set<DriverNode>>> getRangeIndex(
+            final Map<LongTokenRange, Set<DriverNode>> tokenRangeToReplicaMap)
     {
         if (myCachedTokenMap == tokenRangeToReplicaMap && myCachedRangeIndex != null) //NOPMD CompareObjectsWithEquals - intentional identity check for caching
         {
             return myCachedRangeIndex;
         }
-        TreeMap<Long, Map.Entry<LongTokenRange, ImmutableSet<DriverNode>>> index = new TreeMap<>();
-        for (Map.Entry<LongTokenRange, ImmutableSet<DriverNode>> entry : tokenRangeToReplicaMap.entrySet())
+        TreeMap<Long, Map.Entry<LongTokenRange, Set<DriverNode>>> index = new TreeMap<>();
+        for (Map.Entry<LongTokenRange, Set<DriverNode>> entry : tokenRangeToReplicaMap.entrySet())
         {
             index.put(entry.getKey().start, entry);
         }

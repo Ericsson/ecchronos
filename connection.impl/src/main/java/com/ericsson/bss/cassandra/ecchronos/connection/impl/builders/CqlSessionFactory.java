@@ -24,7 +24,6 @@ import com.datastax.oss.driver.api.core.metadata.NodeStateListener;
 import com.datastax.oss.driver.api.core.metadata.schema.SchemaChangeListener;
 import com.datastax.oss.driver.api.core.metrics.DefaultSessionMetric;
 import com.datastax.oss.driver.api.core.ssl.SslEngineFactory;
-import com.google.common.collect.ImmutableList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,7 +42,7 @@ public final class CqlSessionFactory
 {
     private static final Logger LOG = LoggerFactory.getLogger(CqlSessionFactory.class);
 
-    private static final List<String> SCHEMA_REFRESHED_KEYSPACES = ImmutableList.of("/.*/", "!system",
+    private static final List<String> SCHEMA_REFRESHED_KEYSPACES = List.of("/.*/", "!system",
             "!system_distributed", "!system_schema", "!system_traces", "!system_views", "!system_virtual_schema",
             "!system_metrics");
 

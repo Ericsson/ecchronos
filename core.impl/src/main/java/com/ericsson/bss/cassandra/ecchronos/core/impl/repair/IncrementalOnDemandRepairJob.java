@@ -29,11 +29,10 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicaRepairGroup;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.base.Preconditions;
-import com.google.common.collect.ImmutableList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -65,14 +64,14 @@ public final class IncrementalOnDemandRepairJob extends OnDemandRepairJob
         super(builder.myConfiguration, builder.myJmxProxyFactory, builder.myRepairConfiguration,
                 builder.myRepairLockType, builder.myOnFinishedHook, builder.myTableRepairMetrics, builder.myOngoingJob,
                 builder.myCurrentNode, builder.myRetryAttempts, builder.myRetryBackoffMs);
-        myReplicationState = Preconditions.checkNotNull(builder.myReplicationState,
+        myReplicationState = Objects.requireNonNull(builder.myReplicationState,
                 "Replication state must be set");
-        myRepairHistory = Preconditions.checkNotNull(builder.myRepairHistory,
+        myRepairHistory = Objects.requireNonNull(builder.myRepairHistory,
                 "Repair History must be set");
         myCassandraMetrics = builder.myCassandraMetrics;
         myReplicaRepairGroup = new ReplicaRepairGroup(
                 myReplicationState.getReplicas(getTableReference(), getCurrentNode()),
-                ImmutableList.of(), -1L);
+                List.of(), -1L);
         myTasks = initializeTasks();
         myTotalTasks = myTasks.size();
     }

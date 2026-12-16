@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import static com.ericsson.bss.cassandra.ecchronos.core.impl.table.MockTableReferenceFactory.tableReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -58,8 +59,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableStorageStates;
 import com.ericsson.bss.cassandra.ecchronos.data.repairhistory.RepairHistoryService;
 import com.ericsson.bss.cassandra.ecchronos.fm.RepairFaultReporter;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableSet;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -188,10 +187,10 @@ public class TestRepairTypeDispatch
         when(myNode.getHostId()).thenReturn(myNodeId);
         when(myJmxProxyFactory.getMaxWaitTimeInMinutes()).thenReturn(40);
         when(myRepairHistoryService.newSession(any(), any(), any(), any(), any(), any())).thenReturn(myRepairSession);
-        when(myReplicationState.getReplicas(TABLE_REFERENCE, myNode)).thenReturn(ImmutableSet.of(myReplica));
+        when(myReplicationState.getReplicas(TABLE_REFERENCE, myNode)).thenReturn(OrderedCollections.setOf(myReplica));
 
         VnodeRepairState vnodeRepairState =
-                TestUtils.createVnodeRepairState(1, 2, ImmutableSet.of(), System.currentTimeMillis());
+                TestUtils.createVnodeRepairState(1, 2, OrderedCollections.setOf(), System.currentTimeMillis());
         when(myRepairState.getSnapshot()).thenReturn(myRepairStateSnapshot);
         when(myRepairStateFactory.create(any(), any(), any(), any())).thenReturn(myRepairState);
         when(myRepairStateSnapshot.getVnodeRepairStates())
@@ -319,7 +318,7 @@ public class TestRepairTypeDispatch
         when(myOnDemandStatus.getNodes()).thenReturn(Map.of(myNodeId, myNode));
         when(myReplicationState.getTokenRangeToReplicas(TABLE_REFERENCE, myNode)).thenReturn(Collections.emptyMap());
         when(myReplicationState.getTokenRanges(TABLE_REFERENCE, myNode))
-                .thenReturn(Map.of(RANGE_A, ImmutableSet.of(myReplica)));
+                .thenReturn(Map.of(RANGE_A, OrderedCollections.setOf(myReplica)));
 
         for (RepairType type : RepairType.values())
         {
@@ -359,8 +358,8 @@ public class TestRepairTypeDispatch
         DriverNode first = mock(DriverNode.class);
         when(first.getId()).thenReturn(myReplicaId);
         when(first.getDatacenter()).thenReturn("DC1");
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(ImmutableSet.of(first),
-                ImmutableList.of(RANGE_A, RANGE_B, RANGE_C), System.currentTimeMillis());
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(OrderedCollections.setOf(first),
+                List.of(RANGE_A, RANGE_B, RANGE_C), System.currentTimeMillis());
         return RepairGroup.newBuilder()
                 .withTableReference(TABLE_REFERENCE)
                 .withRepairConfiguration(configurationFor(type))

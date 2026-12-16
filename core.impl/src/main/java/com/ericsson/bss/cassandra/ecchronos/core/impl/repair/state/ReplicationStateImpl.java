@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.state;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.NodeResolver;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
@@ -22,6 +23,8 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import java.net.InetSocketAddress;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -38,8 +41,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import static com.ericsson.bss.cassandra.ecchronos.core.metadata.Metadata.quoteIfNeeded;
-import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.ImmutableSet;
 
 /**
  * Utility class to generate a token -&gt; replicas map for a specific table.
@@ -51,12 +52,12 @@ public class ReplicationStateImpl implements ReplicationState
     private static final long CACHE_EXPIRE_MINUTES = 60;
     private static final int CACHE_MAX_SIZE = 1000;
 
-    private static final Cache<String, ImmutableMap<LongTokenRange, ImmutableSet<DriverNode>>>
+    private static final Cache<String, Map<LongTokenRange, Set<DriverNode>>>
             KEYSPACE_REPLICATION_CACHE = Caffeine.newBuilder()
             .maximumSize(CACHE_MAX_SIZE)
             .expireAfterAccess(CACHE_EXPIRE_MINUTES, TimeUnit.MINUTES)
             .build();
-    private static final Cache<String, ImmutableMap<LongTokenRange, ImmutableSet<DriverNode>>>
+    private static final Cache<String, Map<LongTokenRange, Set<DriverNode>>>
             CLUSTER_WIDE_KEYSPACE_REPLICATION_CACHE = Caffeine.newBuilder()
             .maximumSize(CACHE_MAX_SIZE)
             .expireAfterAccess(CACHE_EXPIRE_MINUTES, TimeUnit.MINUTES)
@@ -81,14 +82,14 @@ public class ReplicationStateImpl implements ReplicationState
      * {@inheritDoc}
      */
     @Override
-    public ImmutableSet<DriverNode> getNodes(
+    public Set<DriverNode> getNodes(
             final TableReference tableReference,
             final LongTokenRange tokenRange,
             final Node currentNode)
     {
         String keyspace = tableReference.getKeyspace();
 
-        ImmutableMap<LongTokenRange, ImmutableSet<DriverNode>> replication = maybeRenew(keyspace, currentNode);
+        Map<LongTokenRange, Set<DriverNode>> replication = maybeRenew(keyspace, currentNode);
         return getNodes(replication, tokenRange);
     }
 
@@ -96,42 +97,42 @@ public class ReplicationStateImpl implements ReplicationState
      * {@inheritDoc}
      */
     @Override
-    public ImmutableSet<DriverNode> getReplicas(
+    public Set<DriverNode> getReplicas(
             final TableReference tableReference,
             final Node currentNode)
     {
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokens = getTokenRangeToReplicas(tableReference, currentNode);
+        Map<LongTokenRange, Set<DriverNode>> tokens = getTokenRangeToReplicas(tableReference, currentNode);
         Set<DriverNode> allReplicas = new HashSet<>();
-        for (ImmutableSet<DriverNode> replicas : tokens.values())
+        for (Set<DriverNode> replicas : tokens.values())
         {
             allReplicas.addAll(replicas);
         }
-        return ImmutableSet.copyOf(allReplicas);
+        return OrderedCollections.setCopyOf(allReplicas);
     }
 
     /**
      * {@inheritDoc}
      */
     @Override
-    public ImmutableSet<DriverNode> getNodesClusterWide(
+    public Set<DriverNode> getNodesClusterWide(
             final TableReference tableReference,
             final LongTokenRange tokenRange,
             final Node currentNode)
     {
         String keyspace = tableReference.getKeyspace();
 
-        ImmutableMap<LongTokenRange, ImmutableSet<DriverNode>> replication = maybeRenewClusterWide(keyspace, currentNode);
+        Map<LongTokenRange, Set<DriverNode>> replication = maybeRenewClusterWide(keyspace, currentNode);
         return getNodes(replication, tokenRange);
     }
 
-    private ImmutableSet<DriverNode> getNodes(final ImmutableMap<LongTokenRange, ImmutableSet<DriverNode>> replication,
+    private Set<DriverNode> getNodes(final Map<LongTokenRange, Set<DriverNode>> replication,
             final LongTokenRange tokenRange)
     {
-        ImmutableSet<DriverNode> nodes = replication.get(tokenRange);
+        Set<DriverNode> nodes = replication.get(tokenRange);
 
         if (nodes == null)
         {
-            for (Map.Entry<LongTokenRange, ImmutableSet<DriverNode>> entry : replication.entrySet())
+            for (Map.Entry<LongTokenRange, Set<DriverNode>> entry : replication.entrySet())
             {
                 if (entry.getKey().isCovering(tokenRange))
                 {
@@ -153,7 +154,7 @@ public class ReplicationStateImpl implements ReplicationState
      * @return Nodes and their ranges
      */
     @Override
-    public Map<LongTokenRange, ImmutableSet<DriverNode>> getTokenRangeToReplicas(
+    public Map<LongTokenRange, Set<DriverNode>> getTokenRangeToReplicas(
             final TableReference tableReference,
             final Node currentNode)
     {
@@ -161,7 +162,7 @@ public class ReplicationStateImpl implements ReplicationState
         return maybeRenew(keyspace, currentNode);
     }
 
-    private ImmutableMap<LongTokenRange, ImmutableSet<DriverNode>> maybeRenew(
+    private Map<LongTokenRange, Set<DriverNode>> maybeRenew(
             final String keyspace,
             final Node currentNode)
     {
@@ -179,7 +180,7 @@ public class ReplicationStateImpl implements ReplicationState
      * @return Nodes and their ranges
      */
     @Override
-    public Map<LongTokenRange, ImmutableSet<DriverNode>> getTokenRanges(
+    public Map<LongTokenRange, Set<DriverNode>> getTokenRanges(
             final TableReference tableReference,
             final Node currentNode)
     {
@@ -187,7 +188,7 @@ public class ReplicationStateImpl implements ReplicationState
         return maybeRenewClusterWide(keyspace, currentNode);
     }
 
-    private ImmutableMap<LongTokenRange, ImmutableSet<DriverNode>> maybeRenewClusterWide(
+    private Map<LongTokenRange, Set<DriverNode>> maybeRenewClusterWide(
             final String keyspace,
             final Node currentNode)
     {
@@ -197,14 +198,14 @@ public class ReplicationStateImpl implements ReplicationState
         return CLUSTER_WIDE_KEYSPACE_REPLICATION_CACHE.get(cacheKey, k -> buildTokenMap(keyspace, true, currentNode, tokenMap));
     }
 
-    private ImmutableMap<LongTokenRange, ImmutableSet<DriverNode>> buildTokenMap(
+    private Map<LongTokenRange, Set<DriverNode>> buildTokenMap(
             final String keyspace,
             final boolean clusterWide,
             final Node currentNode,
             final TokenMap tokenMap)
     {
-        ImmutableMap.Builder<LongTokenRange, ImmutableSet<DriverNode>> replicationBuilder = ImmutableMap.builder();
-        Map<Set<Node>, ImmutableSet<DriverNode>> replicaCache = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> replication = new LinkedHashMap<>();
+        Map<Set<Node>, Set<DriverNode>> replicaCache = new HashMap<>();
         String keyspaceName = quoteIfNeeded(keyspace);
         Set<TokenRange> tokenRanges;
         if (clusterWide)
@@ -218,18 +219,18 @@ public class ReplicationStateImpl implements ReplicationState
         for (TokenRange tokenRange : tokenRanges)
         {
             LongTokenRange longTokenRange = convert(tokenRange);
-            ImmutableSet<DriverNode> replicas
+            Set<DriverNode> replicas
                     = replicaCache.computeIfAbsent(tokenMap.getReplicas(keyspaceName, tokenRange), this::convert);
 
-            replicationBuilder.put(longTokenRange, replicas);
+            replication.put(longTokenRange, replicas);
         }
 
-        return replicationBuilder.build();
+        return OrderedCollections.mapCopyOf(replication);
     }
 
-    private ImmutableSet<DriverNode> convert(final Set<Node> nodes)
+    private Set<DriverNode> convert(final Set<Node> nodes)
     {
-        ImmutableSet.Builder<DriverNode> builder = new ImmutableSet.Builder<>();
+        Set<DriverNode> resolved = new LinkedHashSet<>();
         for (Node node : nodes)
         {
             Optional<InetSocketAddress> broadcastAddress = node.getBroadcastAddress();
@@ -238,7 +239,7 @@ public class ReplicationStateImpl implements ReplicationState
                 Optional<DriverNode> resolvedNode = myNodeResolver.fromIp(broadcastAddress.get().getAddress());
                 if (resolvedNode.isPresent())
                 {
-                    builder.add(resolvedNode.get());
+                    resolved.add(resolvedNode.get());
                 }
                 else
                 {
@@ -250,7 +251,7 @@ public class ReplicationStateImpl implements ReplicationState
                 LOG.warn("Could not determine broadcast address for node {}", node.getHostId());
             }
         }
-        return builder.build();
+        return OrderedCollections.setCopyOf(resolved);
     }
 
     private LongTokenRange convert(final TokenRange range)

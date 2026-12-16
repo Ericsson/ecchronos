@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.singlesession;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import static com.ericsson.bss.cassandra.ecchronos.core.impl.table.MockTableReferenceFactory.tableReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -31,9 +32,9 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.ImmutableSet;
 import java.time.Clock;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -110,10 +111,10 @@ public class TestReplicatedRangesCoverage
     /** Ranges 1 and 2 are replicated by nodes A and B, range 3 by nodes B and C. */
     private void ring()
     {
-        Map<LongTokenRange, ImmutableSet<DriverNode>> ranges = ImmutableMap.of(
-                RANGE_1, ImmutableSet.of(replica(myIdA), replica(myIdB)),
-                RANGE_2, ImmutableSet.of(replica(myIdA), replica(myIdB)),
-                RANGE_3, ImmutableSet.of(replica(myIdB), replica(myIdC)));
+        Map<LongTokenRange, Set<DriverNode>> ranges = Map.of(
+                RANGE_1, OrderedCollections.setOf(replica(myIdA), replica(myIdB)),
+                RANGE_2, OrderedCollections.setOf(replica(myIdA), replica(myIdB)),
+                RANGE_3, OrderedCollections.setOf(replica(myIdB), replica(myIdC)));
         when(myReplicationState.getTokenRanges(any(), any())).thenReturn(ranges);
     }
 
@@ -271,12 +272,12 @@ public class TestReplicatedRangesCoverage
 
     private void replicatedTo(final String... dataCenters)
     {
-        ImmutableSet.Builder<DriverNode> replicas = ImmutableSet.builder();
+        Set<DriverNode> replicas = new LinkedHashSet<>();
         for (String dataCenter : dataCenters)
         {
             replicas.add(replicaIn(dataCenter));
         }
-        when(myReplicationState.getReplicas(any(), any())).thenReturn(replicas.build());
+        when(myReplicationState.getReplicas(any(), any())).thenReturn(OrderedCollections.setCopyOf(replicas));
     }
 
     private static RepairConfiguration withDataCenters(final String... dataCenters)

@@ -25,10 +25,10 @@ import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.ScheduledTask;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.TaskExecutionResult;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import com.google.common.base.Preconditions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -81,19 +81,19 @@ public abstract class OnDemandRepairJob extends ScheduledJob
                              final long retryBackoffMs)
     {
         super(configuration, ongoingJob.getJobId(), ongoingJob.getHostId());
-        myOngoingJob = Preconditions.checkNotNull(ongoingJob,
+        myOngoingJob = Objects.requireNonNull(ongoingJob,
                 "Ongoing job must be set");
-        myJmxProxyFactory = Preconditions.checkNotNull(jmxProxyFactory,
+        myJmxProxyFactory = Objects.requireNonNull(jmxProxyFactory,
                 "JMX Proxy Factory must be set");
-        myTableRepairMetrics = Preconditions.checkNotNull(tableRepairMetrics,
+        myTableRepairMetrics = Objects.requireNonNull(tableRepairMetrics,
                 "Table repair metrics must be set");
-        myRepairConfiguration = Preconditions.checkNotNull(repairConfiguration,
+        myRepairConfiguration = Objects.requireNonNull(repairConfiguration,
                 "Repair configuration must be set");
-        myRepairLockType = Preconditions.checkNotNull(repairLockType,
+        myRepairLockType = Objects.requireNonNull(repairLockType,
                 "Repair lock type must be set");
-        myOnFinishedHook = Preconditions.checkNotNull(onFinishedHook,
+        myOnFinishedHook = Objects.requireNonNull(onFinishedHook,
                 "On finished hook must be set");
-        myCurrentNode = Preconditions.checkNotNull(currentNode,
+        myCurrentNode = Objects.requireNonNull(currentNode,
                 "On current node must be set");
         myRetryAttempts = Math.max(1, retryAttempts);
         myRetryBackoffMs = retryBackoffMs;

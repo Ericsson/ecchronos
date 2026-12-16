@@ -20,7 +20,7 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.RepairStateSnapshot;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.fm.RepairFaultReporter;
-import com.google.common.annotations.VisibleForTesting;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 import java.time.Clock;
 import java.util.HashMap;
 import java.util.Map;

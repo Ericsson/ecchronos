@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import static com.ericsson.bss.cassandra.ecchronos.core.impl.table.MockTableReferenceFactory.tableReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -33,9 +34,10 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairState;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairStateFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairStates;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
-import com.google.common.collect.AbstractIterator;
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.AbstractIterator;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -55,8 +57,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
-import com.google.common.base.Predicate;
-import com.google.common.collect.ImmutableSet;
+import java.util.function.Predicate;
 
 @RunWith(MockitoJUnitRunner.Silent.class)
 public class TestVnodeRepairStateFactoryImpl
@@ -66,7 +67,7 @@ public class TestVnodeRepairStateFactoryImpl
     @Mock
     private ReplicationState mockReplicationState;
 
-    private Map<LongTokenRange, ImmutableSet<DriverNode>> tokenToNodeMap = new TreeMap<>(
+    private Map<LongTokenRange, Set<DriverNode>> tokenToNodeMap = new TreeMap<>(
             Comparator.comparingLong(l -> l.start));
 
     @Mock
@@ -449,9 +450,9 @@ public class TestVnodeRepairStateFactoryImpl
         LongTokenRange longTokenRange2 = range(2, 3);
         withRange(longTokenRange1, node1, node2);
         withRange(longTokenRange2, node1, node2);
-        ImmutableSet<DriverNode> replicas = ImmutableSet.of(node1, node2);
+        Set<DriverNode> replicas = OrderedCollections.setOf(node1, node2);
 
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenToHostMap = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenToHostMap = new HashMap<>();
         tokenToHostMap.put(longTokenRange1, replicas);
         tokenToHostMap.put(longTokenRange2, replicas);
 
@@ -619,23 +620,23 @@ public class TestVnodeRepairStateFactoryImpl
 
     private void withSubRangeSuccessfulRepairHistory(LongTokenRange range, long startedAt, long finishedAt)
     {
-        ImmutableSet<DriverNode> replicas = getKnownReplicasForSubRange(range);
+        Set<DriverNode> replicas = getKnownReplicasForSubRange(range);
         withRepairHistory(range, startedAt, finishedAt, replicas, "SUCCESS");
     }
 
     private void withSuccessfulRepairHistory(LongTokenRange range, long startedAt, long finishedAt)
     {
-        ImmutableSet<DriverNode> replicas = getKnownReplicas(range);
+        Set<DriverNode> replicas = getKnownReplicas(range);
         withRepairHistory(range, startedAt, finishedAt, replicas, "SUCCESS");
     }
 
     private void withFailedRepairHistory(LongTokenRange range, long startedAt)
     {
-        ImmutableSet<DriverNode> replicas = getKnownReplicas(range);
+        Set<DriverNode> replicas = getKnownReplicas(range);
         withRepairHistory(range, startedAt, VnodeRepairState.UNREPAIRED, replicas, "FAILED");
     }
 
-    private void withRepairHistory(LongTokenRange range, long startedAt, long finishedAt, ImmutableSet<DriverNode> replicas, String status)
+    private void withRepairHistory(LongTokenRange range, long startedAt, long finishedAt, Set<DriverNode> replicas, String status)
     {
         RepairEntry repairEntry = new RepairEntry(range, startedAt, finishedAt, replicas, status);
         repairHistory.add(repairEntry);
@@ -666,9 +667,9 @@ public class TestVnodeRepairStateFactoryImpl
         return new VnodeRepairState(range, getKnownReplicasForSubRange(range), startedAt, finishedAt);
     }
 
-    private ImmutableSet<DriverNode> getKnownReplicasForSubRange(LongTokenRange range)
+    private Set<DriverNode> getKnownReplicasForSubRange(LongTokenRange range)
     {
-        ImmutableSet<DriverNode> replicas = tokenToNodeMap.get(range);
+        Set<DriverNode> replicas = tokenToNodeMap.get(range);
         if (replicas == null)
         {
             for (LongTokenRange vnode : tokenToNodeMap.keySet())
@@ -686,9 +687,9 @@ public class TestVnodeRepairStateFactoryImpl
         return replicas;
     }
 
-    private ImmutableSet<DriverNode> getKnownReplicas(LongTokenRange range)
+    private Set<DriverNode> getKnownReplicas(LongTokenRange range)
     {
-        ImmutableSet<DriverNode> replicas = tokenToNodeMap.get(range);
+        Set<DriverNode> replicas = tokenToNodeMap.get(range);
         assertThat(replicas).isNotNull();
         return replicas;
     }
@@ -700,7 +701,7 @@ public class TestVnodeRepairStateFactoryImpl
 
     private void withRange(LongTokenRange range, DriverNode... replicas)
     {
-        tokenToNodeMap.put(range, ImmutableSet.copyOf(replicas));
+        tokenToNodeMap.put(range, OrderedCollections.setOf(replicas));
     }
 
     private void replaceRange(LongTokenRange previousRange, LongTokenRange newRange, DriverNode... newReplicas)
@@ -894,14 +895,14 @@ public class TestVnodeRepairStateFactoryImpl
                 {
                     if (myFrom != -1L)
                     {
-                        if (next.getStartedAt() >= myFrom && myPredicate.apply(next))
+                        if (next.getStartedAt() >= myFrom && myPredicate.test(next))
                         {
                             return next;
                         }
                     }
                     else
                     {
-                        if (myPredicate.apply(next))
+                        if (myPredicate.test(next))
                         {
                             return next;
                         }

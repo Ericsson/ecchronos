@@ -17,16 +17,16 @@ package com.ericsson.bss.cassandra.ecchronos.core.impl.locks;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.RepairResource;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.RepairResourceFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicaRepairGroup;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
-import com.google.common.collect.ImmutableSet;
 
 /**
  * Repair resource factory that creates a combination of repair resources based on other implementations.
  */
 public class CombinedRepairResourceFactory implements RepairResourceFactory
 {
-    private final ImmutableSet<RepairResourceFactory> myRepairResourceFactories;
+    private final Set<RepairResourceFactory> myRepairResourceFactories;
 
     /**
      * Constructor.
@@ -35,7 +35,8 @@ public class CombinedRepairResourceFactory implements RepairResourceFactory
      */
     public CombinedRepairResourceFactory(final RepairResourceFactory... repairResourceFactories)
     {
-        myRepairResourceFactories = ImmutableSet.copyOf(repairResourceFactories);
+        // The resources are collected into a hash set, so the order of the factories does not show.
+        myRepairResourceFactories = Set.copyOf(Arrays.asList(repairResourceFactories));
     }
 
     /**

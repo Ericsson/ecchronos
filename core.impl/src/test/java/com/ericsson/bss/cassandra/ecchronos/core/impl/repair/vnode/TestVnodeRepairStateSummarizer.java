@@ -14,10 +14,10 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
 import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairState;
-import com.google.common.collect.ImmutableSet;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
@@ -378,7 +378,7 @@ public class TestVnodeRepairStateSummarizer
 
     private VnodeRepairState withVnode(long start, long end, long lastRepairedAt)
     {
-        return new VnodeRepairState(new LongTokenRange(start, end), ImmutableSet.of(mockNode), lastRepairedAt);
+        return new VnodeRepairState(new LongTokenRange(start, end), OrderedCollections.setOf(mockNode), lastRepairedAt);
     }
 
     private long dateToTimestamp(String date)

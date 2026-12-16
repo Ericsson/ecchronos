@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.jmx;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.concurrent.NamedThreadFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.jmx.http.ClientRegisterResponse;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.jmx.http.NotificationListenerResponse;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.jmx.http.NotificationRegisterResponse;
@@ -22,7 +23,7 @@ import com.ericsson.bss.cassandra.ecchronos.connection.DistributedNativeConnecti
 import com.ericsson.bss.cassandra.ecchronos.connection.JolokiaHttpClientBuilder;
 import com.ericsson.bss.cassandra.ecchronos.data.iptranslator.IpTranslator;
 import tools.jackson.databind.json.JsonMapper;
-import com.google.common.annotations.VisibleForTesting;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 import com.ericsson.bss.cassandra.ecchronos.utils.dns.ReverseDNS;
 import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -42,7 +43,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
 
 final class JolokiaHttpClient implements java.io.Closeable
 {
@@ -113,7 +113,7 @@ final class JolokiaHttpClient implements java.io.Closeable
     private HttpClient buildHttpClient()
     {
         ExecutorService executor = Executors.newFixedThreadPool(HTTP_EXECUTOR_POOL_SIZE,
-                new ThreadFactoryBuilder().setNameFormat("JolokiaHttp-%d").setDaemon(true).build());
+                new NamedThreadFactory("JolokiaHttp-%d", true));
         myCurrentExecutor = executor;
         // HTTP/1.1 pin, SSLContext injection and connect timeout are defined once in JolokiaHttpClientBuilder and
         // shared with the JMX adapter channel (issue #1972). The notification channel adds its own executor and TLS

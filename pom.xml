@@ -123,7 +123,6 @@
         <!-- Cassandra -->
         <cassandra.driver.core.version>4.19.4</cassandra.driver.core.version>
         <com.typesafe.config.version>1.4.10</com.typesafe.config.version>
-        <guava.version>33.8.0-jre</guava.version>
         <caffeine.version>3.3.1</caffeine.version>
         <slf4j.version>2.0.20</slf4j.version>
         <logback.version>1.6.8</logback.version>
@@ -435,30 +434,6 @@
                 </exclusions>
             </dependency>
             <dependency>
-                <groupId>com.google.guava</groupId>
-                <artifactId>guava</artifactId>
-                <version>${guava.version}</version>
-                <exclusions>
-                    <exclusion>
-                        <groupId>com.google.errorprone</groupId>
-                        <artifactId>error_prone_annotations</artifactId>
-                    </exclusion>
-                    <exclusion>
-                        <groupId>com.google.j2objc</groupId>
-                        <artifactId>j2objc-annotations</artifactId>
-                    </exclusion>
-                    <exclusion>
-                        <groupId>com.google.guava</groupId>
-                        <artifactId>listenablefuture</artifactId>
-                    </exclusion>
-                    <exclusion>
-                        <groupId>org.jspecify</groupId>
-                        <artifactId>jspecify</artifactId>
-                    </exclusion>
-                </exclusions>
-            </dependency>
-
-            <dependency>
                 <groupId>org.slf4j</groupId>
                 <artifactId>slf4j-api</artifactId>
                 <version>${slf4j.version}</version>
@@ -606,6 +581,14 @@
                 <artifactId>cassandra</artifactId>
                 <version>${testcontainers-cassandra.version}</version>
                 <scope>test</scope>
+                <exclusions>
+                    <!-- Brought by the Datastax 3.x driver that this old module uses for its own Cluster, which ecChronos
+                         does not use. ecChronos does not use Guava, so it must not be on any classpath. -->
+                    <exclusion>
+                        <groupId>com.google.guava</groupId>
+                        <artifactId>guava</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
 
             <dependency>

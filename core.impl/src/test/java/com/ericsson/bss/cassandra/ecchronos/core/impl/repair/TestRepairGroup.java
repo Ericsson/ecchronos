@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.TaskExecutionResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -56,7 +57,6 @@ import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.LockException;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.ScheduledJobException;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.TransientRepairException;
-import com.google.common.collect.Sets;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -80,8 +80,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 import static com.ericsson.bss.cassandra.ecchronos.core.impl.table.MockTableReferenceFactory.tableReference;
 
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableSet;
 
 @RunWith(MockitoJUnitRunner.Silent.class)
 public class TestRepairGroup
@@ -158,8 +156,8 @@ public class TestRepairGroup
         Map<String, String> metadata = new HashMap<>();
         metadata.put("keyspace", KEYSPACE_NAME);
         metadata.put("table", TABLE_NAME);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(ImmutableSet.of(), ImmutableList.of(), System.currentTimeMillis());
-        Set<RepairResource> repairResources = Sets.newHashSet(new RepairResource("DC1", "my-resource"));
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(OrderedCollections.setOf(), List.of(), System.currentTimeMillis());
+        Set<RepairResource> repairResources = new HashSet<>(Arrays.asList(new RepairResource("DC1", "my-resource")));
 
         doReturn(repairResources).when(myRepairResourceFactory).getRepairResources(eq(replicaRepairGroup));
         doReturn(new DummyLock()).when(myRepairLockFactory).getLock(eq(myLockFactory), eq(repairResources), eq(metadata), eq(PRIORITY), eq(myNodeID));
@@ -178,8 +176,8 @@ public class TestRepairGroup
         Map<String, String> metadata = new HashMap<>();
         metadata.put("keyspace", KEYSPACE_NAME);
         metadata.put("table", TABLE_NAME);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(ImmutableSet.of(), ImmutableList.of(), System.currentTimeMillis());
-        Set<RepairResource> repairResources = Sets.newHashSet(new RepairResource("DC1", "my-resource"));
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(OrderedCollections.setOf(), List.of(), System.currentTimeMillis());
+        Set<RepairResource> repairResources = new HashSet<>(Arrays.asList(new RepairResource("DC1", "my-resource")));
 
         doReturn(repairResources).when(myRepairResourceFactory).getRepairResources(eq(replicaRepairGroup));
         doThrow(LockException.class).when(myRepairLockFactory).getLock(eq(myLockFactory), eq(repairResources), eq(metadata), eq(PRIORITY), eq(myNodeID));
@@ -197,8 +195,8 @@ public class TestRepairGroup
     {
         DriverNode node = mockNode("DC1");
         when(node.getId()).thenReturn(myNodeID);
-        ImmutableSet<DriverNode> nodes = ImmutableSet.of(node);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, ImmutableList.of(), System.currentTimeMillis());
+        Set<DriverNode> nodes = OrderedCollections.setOf(node);
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, List.of(), System.currentTimeMillis());
         RepairConfiguration repairConfiguration = RepairConfiguration.newBuilder()
                 .withParallelism(RepairParallelism.PARALLEL)
                 .withRepairWarningTime(RUN_INTERVAL_IN_DAYS * 2, TimeUnit.DAYS)
@@ -223,8 +221,8 @@ public class TestRepairGroup
     {
         DriverNode node = mockNode("DC1");
         when(node.getId()).thenReturn(myNodeID);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(ImmutableSet.of(node),
-                ImmutableList.of(), System.currentTimeMillis());
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(OrderedCollections.setOf(node),
+                List.of(), System.currentTimeMillis());
         RepairConfiguration repairConfiguration = RepairConfiguration.newBuilder()
                 .withParallelism(RepairParallelism.PARALLEL)
                 .withRepairType(RepairType.PRIMARY_RANGE)
@@ -247,8 +245,8 @@ public class TestRepairGroup
     {
         DriverNode node = mockNode("DC1");
         when(node.getId()).thenReturn(myNodeID);
-        ImmutableSet<DriverNode> nodes = ImmutableSet.of(node);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, ImmutableList.of(),
+        Set<DriverNode> nodes = OrderedCollections.setOf(node);
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, List.of(),
                 System.currentTimeMillis());
         RepairConfiguration repairConfiguration = RepairConfiguration.newBuilder()
                 .withParallelism(RepairParallelism.PARALLEL)
@@ -273,8 +271,8 @@ public class TestRepairGroup
     {
         DriverNode node = mockNode("DC1");
         when(node.getId()).thenReturn(myNodeID);
-        ImmutableSet<DriverNode> nodes = ImmutableSet.of(node);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, ImmutableList.of(),
+        Set<DriverNode> nodes = OrderedCollections.setOf(node);
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, List.of(),
                 System.currentTimeMillis());
         RepairConfiguration repairConfiguration = RepairConfiguration.newBuilder()
                 .withParallelism(RepairParallelism.PARALLEL)
@@ -298,8 +296,8 @@ public class TestRepairGroup
         DriverNode node = mockNode("DC1");
         when(node.getId()).thenReturn(myNodeID);
         LongTokenRange range = new LongTokenRange(1, 2);
-        ImmutableSet<DriverNode> nodes = ImmutableSet.of(node);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, ImmutableList.of(range), System.currentTimeMillis());
+        Set<DriverNode> nodes = OrderedCollections.setOf(node);
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, List.of(range), System.currentTimeMillis());
 
         RepairGroup repairGroup = spy(builderFor(replicaRepairGroup).withNode(mockNode).build(PRIORITY));
         RepairTask repairTask1 = mock(RepairTask.class);
@@ -324,8 +322,8 @@ public class TestRepairGroup
         DriverNode node = mockNode("DC1");
         when(node.getId()).thenReturn(myNodeID);
         LongTokenRange range = new LongTokenRange(1, 2);
-        ImmutableSet<DriverNode> nodes = ImmutableSet.of(node);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, ImmutableList.of(range), System.currentTimeMillis());
+        Set<DriverNode> nodes = OrderedCollections.setOf(node);
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, List.of(range), System.currentTimeMillis());
 
         RepairGroup repairGroup = spy(builderFor(replicaRepairGroup).withNode(mockNode).build(PRIORITY));
         RepairTask repairTask1 = mock(RepairTask.class);
@@ -350,8 +348,8 @@ public class TestRepairGroup
         DriverNode node = mockNode("DC1");
         when(node.getId()).thenReturn(myNodeID);
         LongTokenRange range = new LongTokenRange(1, 2);
-        ImmutableSet<DriverNode> nodes = ImmutableSet.of(node);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, ImmutableList.of(range), System.currentTimeMillis());
+        Set<DriverNode> nodes = OrderedCollections.setOf(node);
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, List.of(range), System.currentTimeMillis());
 
         RepairGroup repairGroup = spy(builderFor(replicaRepairGroup).withNode(mockNode).build(PRIORITY));
         RepairTask repairTask1 = mock(RepairTask.class);
@@ -376,8 +374,8 @@ public class TestRepairGroup
         DriverNode node = mockNode("DC1");
         when(node.getId()).thenReturn(myNodeID);
         LongTokenRange range = new LongTokenRange(1, 2);
-        ImmutableSet<DriverNode> nodes = ImmutableSet.of(node);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, ImmutableList.of(range), System.currentTimeMillis());
+        Set<DriverNode> nodes = OrderedCollections.setOf(node);
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, List.of(range), System.currentTimeMillis());
 
         RepairGroup repairGroup = spy(builderFor(replicaRepairGroup).withNode(mockNode).build(PRIORITY));
         RepairTask repairTask = mock(RepairTask.class);
@@ -397,8 +395,8 @@ public class TestRepairGroup
         DriverNode node = mockNode("DC1");
         when(node.getId()).thenReturn(myNodeID);
         LongTokenRange range = new LongTokenRange(1, 2);
-        ImmutableSet<DriverNode> nodes = ImmutableSet.of(node);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, ImmutableList.of(range), System.currentTimeMillis());
+        Set<DriverNode> nodes = OrderedCollections.setOf(node);
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, List.of(range), System.currentTimeMillis());
 
         RepairGroup repairGroup = spy(builderFor(replicaRepairGroup).withNode(mockNode).build(PRIORITY));
         RepairTask repairTask = mock(RepairTask.class);
@@ -434,7 +432,7 @@ public class TestRepairGroup
                 .build();
         IncrementalRepairTask realTask = new IncrementalRepairTask(
                 myNodeID, myJmxProxyFactory, TABLE_REFERENCE, incrementalConfig, myTableRepairMetrics,
-                myRepairHistoryService, mockNode, myJobId, ImmutableSet.of(), cassandraMetrics);
+                myRepairHistoryService, mockNode, myJobId, OrderedCollections.setOf(), cassandraMetrics);
 
         // onExecute() snapshots the pre-repair state; verifyRepair() then compares against the post reading.
         invokeDeclared(realTask, IncrementalRepairTask.class.getSuperclass(), "onExecute");
@@ -447,8 +445,8 @@ public class TestRepairGroup
         // 2) Feed that genuine exception through the REAL RepairGroup.execute() classifier.
         DriverNode node = mockNode("DC1");
         when(node.getId()).thenReturn(myNodeID);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(ImmutableSet.of(node),
-                ImmutableList.of(new LongTokenRange(1, 2)), System.currentTimeMillis());
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(OrderedCollections.setOf(node),
+                List.of(new LongTokenRange(1, 2)), System.currentTimeMillis());
         RepairGroup repairGroup = spy(builderFor(replicaRepairGroup).withNode(mockNode).build(PRIORITY));
         RepairTask throwingTask = mock(RepairTask.class);
         Collection<RepairTask> tasks = new ArrayList<>();
@@ -496,8 +494,8 @@ public class TestRepairGroup
     {
         DriverNode node = mockNode("DC1");
         when(node.getId()).thenReturn(myNodeID);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(ImmutableSet.of(node),
-                ImmutableList.of(new LongTokenRange(0, 1), new LongTokenRange(3, 4), new LongTokenRange(6, 8)),
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(OrderedCollections.setOf(node),
+                List.of(new LongTokenRange(0, 1), new LongTokenRange(3, 4), new LongTokenRange(6, 8)),
                 System.currentTimeMillis());
 
         Collection<RepairTask> vnodeTasks = taskGroupFor(replicaRepairGroup, RepairType.VNODE)
@@ -519,8 +517,8 @@ public class TestRepairGroup
     {
         DriverNode node = mockNode("DC1");
         when(node.getId()).thenReturn(myNodeID);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(ImmutableSet.of(node),
-                ImmutableList.of(new LongTokenRange(0, 1)), System.currentTimeMillis());
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(OrderedCollections.setOf(node),
+                List.of(new LongTokenRange(0, 1)), System.currentTimeMillis());
 
         // VNODE needs tokensPerRepair to split ranges, so a missing value is rejected when the group is built.
         assertThatExceptionOfType(NullPointerException.class)
@@ -555,15 +553,15 @@ public class TestRepairGroup
         LongTokenRange range3 = new LongTokenRange(6, 8);
         LongTokenRange range4 = new LongTokenRange(10, 11);
         Set<LongTokenRange> expectedTokenRanges = new LinkedHashSet(
-                ImmutableList.of(range1, range2, range3, range4)
+                List.of(range1, range2, range3, range4)
         );
 
         // setup
         DriverNode node = mockNode("DC1");
 
-        ImmutableSet<DriverNode> nodes = ImmutableSet.of(node);
+        Set<DriverNode> nodes = OrderedCollections.setOf(node);
 
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, ImmutableList.of(range1, range2, range3, range4), System.currentTimeMillis());
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, List.of(range1, range2, range3, range4), System.currentTimeMillis());
 
         RepairConfiguration repairConfiguration = RepairConfiguration.newBuilder()
                 .withParallelism(RepairParallelism.PARALLEL)
@@ -596,12 +594,12 @@ public class TestRepairGroup
         DriverNode node = mockNode("DC1");
         LongTokenRange range = new LongTokenRange(1, 2);
 
-        ImmutableSet<DriverNode> nodes = ImmutableSet.of(node);
+        Set<DriverNode> nodes = OrderedCollections.setOf(node);
 
         Set<LongTokenRange> ranges = new HashSet<>();
         ranges.add(range);
 
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, ImmutableList.of(range), System.currentTimeMillis());
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, List.of(range), System.currentTimeMillis());
 
         RepairGroup repairGroup = builderFor(replicaRepairGroup).withTimeBasedRunPolicy(myTimeBasedRunPolicy).withRepairPolicies(myRepairPolicies).build(PRIORITY);
 
@@ -633,9 +631,9 @@ public class TestRepairGroup
         DriverNode node = mockNode("DC1");
         LongTokenRange vnode = new LongTokenRange(0, 5);
 
-        ImmutableSet<DriverNode> nodes = ImmutableSet.of(node);
+        Set<DriverNode> nodes = OrderedCollections.setOf(node);
 
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, ImmutableList.of(vnode), System.currentTimeMillis());
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(nodes, List.of(vnode), System.currentTimeMillis());
 
         RepairGroup repairGroup = builderFor(replicaRepairGroup)
                 .withTokensPerRepair(tokensPerRange)
@@ -667,12 +665,12 @@ public class TestRepairGroup
         DriverNode node = mockNode("DC1");
         DriverNode node2 = mockNode("DC1");
 
-        ImmutableList<LongTokenRange> vnodes = ImmutableList.of(
+        List<LongTokenRange> vnodes = List.of(
                 new LongTokenRange(1, 2),
                 new LongTokenRange(2, 3),
                 new LongTokenRange(4, 5));
 
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(ImmutableSet.of(node, node2), vnodes, System.currentTimeMillis());
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(OrderedCollections.setOf(node, node2), vnodes, System.currentTimeMillis());
 
         RepairGroup repairGroup = builderFor(replicaRepairGroup)
                 .withTimeBasedRunPolicy(myTimeBasedRunPolicy).withRepairPolicies(myRepairPolicies).build(PRIORITY);

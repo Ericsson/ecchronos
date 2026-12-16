@@ -14,14 +14,14 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.metrics;
 
-import com.google.common.annotations.VisibleForTesting;
-import com.google.common.base.Preconditions;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.TimeGauge;
 import io.micrometer.core.instrument.Timer;
 
 import java.io.Closeable;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -63,7 +63,7 @@ public final class TableRepairMetricsImpl implements TableRepairMetrics, TableRe
 
     private TableRepairMetricsImpl(final Builder builder)
     {
-        myMeterRegistry = Preconditions.checkNotNull(builder.myMeterRegistry, "Meter registry cannot be null");
+        myMeterRegistry = Objects.requireNonNull(builder.myMeterRegistry, "Meter registry cannot be null");
         // Register node-level aggregate gauges once at construction time
         Gauge.builder(NODE_REPAIRED_RATIO, myTableGauges,
                         tableGauges -> tableGauges.values().stream()

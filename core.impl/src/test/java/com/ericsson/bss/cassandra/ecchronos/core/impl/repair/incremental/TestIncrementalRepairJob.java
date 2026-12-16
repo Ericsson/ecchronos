@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.incremental;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.TaskExecutionResult;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metadata.schema.KeyspaceMetadata;
@@ -38,7 +39,7 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairParallelism;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.collect.ImmutableSet;
+import java.util.Set;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Optional;
@@ -321,7 +322,7 @@ public class TestIncrementalRepairJob
     {
         DriverNode node1 = mock(DriverNode.class);
         DriverNode node2 = mock(DriverNode.class);
-        ImmutableSet<DriverNode> replicas = ImmutableSet.of(node1, node2);
+        Set<DriverNode> replicas = OrderedCollections.setOf(node1, node2);
         doReturn(replicas).when(myReplicationState).getReplicas(myTableReference, mockNode);
         doReturn(Collections.emptyIterator())
                 .when(myRepairHistoryProvider).iterate(eq(mockNode), eq(myTableReference), anyLong(), anyLong(), any());
@@ -402,7 +403,7 @@ public class TestIncrementalRepairJob
         DriverNode replica1 = mockReplica(mockNodeID);
         UUID otherNodeId = UUID.randomUUID();
         DriverNode replica2 = mockReplica(otherNodeId);
-        ImmutableSet<DriverNode> replicas = ImmutableSet.of(replica1, replica2);
+        Set<DriverNode> replicas = OrderedCollections.setOf(replica1, replica2);
         doReturn(replicas).when(myReplicationState).getReplicas(myTableReference, mockNode);
         doReturn(Collections.emptyIterator())
                 .when(myRepairHistoryProvider).iterate(eq(mockNode), eq(myTableReference), anyLong(), anyLong(), any());
@@ -420,7 +421,7 @@ public class TestIncrementalRepairJob
     public void testFailedRunDoesNotWriteRepairHistory()
     {
         DriverNode replica = mockReplica(mockNodeID);
-        doReturn(ImmutableSet.of(replica)).when(myReplicationState).getReplicas(myTableReference, mockNode);
+        doReturn(OrderedCollections.setOf(replica)).when(myReplicationState).getReplicas(myTableReference, mockNode);
         doReturn(Collections.emptyIterator())
                 .when(myRepairHistoryProvider).iterate(eq(mockNode), eq(myTableReference), anyLong(), anyLong(), any());
 

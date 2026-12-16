@@ -24,7 +24,7 @@ import org.springframework.context.ApplicationContext;
 
 import com.ericsson.bss.cassandra.ecchronos.application.config.ConfigurationHelper;
 
-import com.google.common.annotations.VisibleForTesting;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 
 /** File-based repair configuration provider that reads schedules from a YAML file. */
 public class FileBasedRepairConfiguration extends AbstractRepairConfigurationProvider

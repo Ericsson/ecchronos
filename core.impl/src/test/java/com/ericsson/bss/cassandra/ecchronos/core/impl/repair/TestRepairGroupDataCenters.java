@@ -40,7 +40,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.data.repairhistory.RepairHistoryService;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.collect.ImmutableList;
 import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.HashSet;
@@ -101,7 +100,7 @@ public class TestRepairGroupDataCenters
         Set<DriverNode> replicas = new HashSet<>(List.of(myCoordinator, replica("dc1", UUID.randomUUID()),
                 replica("dc2", UUID.randomUUID()), replica("dc3", UUID.randomUUID()),
                 replica("dc4", UUID.randomUUID())));
-        myReplicas = new ReplicaRepairGroup(replicas, ImmutableList.of(), System.currentTimeMillis());
+        myReplicas = new ReplicaRepairGroup(replicas, List.of(), System.currentTimeMillis());
     }
 
     private static DriverNode replica(final String dataCenter, final UUID id)

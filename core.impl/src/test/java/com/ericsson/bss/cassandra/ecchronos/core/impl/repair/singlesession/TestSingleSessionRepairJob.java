@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.singlesession;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import static com.ericsson.bss.cassandra.ecchronos.core.impl.table.MockTableReferenceFactory.tableReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,7 +43,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicationState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.collect.ImmutableSet;
 
 import java.util.Collection;
 import java.util.Iterator;
@@ -444,7 +444,7 @@ public class TestSingleSessionRepairJob
         DriverNode replica = mock(DriverNode.class);
         when(replica.getId()).thenReturn(myNodeId);
         when(replica.getDatacenter()).thenReturn("DC1");
-        when(myReplicationState.getReplicas(myTableReference, myNode)).thenReturn(ImmutableSet.of(replica));
+        when(myReplicationState.getReplicas(myTableReference, myNode)).thenReturn(OrderedCollections.setOf(replica));
         SingleSessionRepairJob job = job();
 
         Iterator<ScheduledTask> iterator = job.iterator();

@@ -17,7 +17,6 @@ package com.ericsson.bss.cassandra.ecchronos.core.impl.table;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.datastax.oss.driver.api.core.metadata.schema.KeyspaceMetadata;
-import com.google.common.collect.ImmutableSet;
 import com.ericsson.bss.cassandra.ecchronos.connection.DistributedNativeConnectionProvider;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.Metadata;
 import com.ericsson.bss.cassandra.ecchronos.core.table.ReplicatedTableProvider;
@@ -65,7 +64,7 @@ public class ReplicatedTableProviderImpl implements ReplicatedTableProvider
     private static final String VIRTUAL_METRICS = "system_metrics";
     private static final String VIRTUAL_ACCORD_DEBUG = "system_accord_debug";
     private static final String VIRTUAL_ACCORD_DEBUG_REMOTE = "system_accord_debug_remote";
-    private static final Set<String> IGNORED_SYSTEM_KEYSPACES = ImmutableSet.of(
+    private static final Set<String> IGNORED_SYSTEM_KEYSPACES = Set.of(
             SYSTEM_KEYSPACE_NAME,
             SCHEMA_KEYSPACE_NAME,
             METADATA_KEYSPACE_NAME,
@@ -178,7 +177,8 @@ public class ReplicatedTableProviderImpl implements ReplicatedTableProvider
             LOG.info("Ignoring {} keyspace(s) not replicated to the local data center: {}",
                     notReplicated.size(), notReplicated);
         }
-        return ImmutableSet.copyOf(tables);
+        // Collected into a hash set above, so there is no order to keep.
+        return Set.copyOf(tables);
     }
 
     /**

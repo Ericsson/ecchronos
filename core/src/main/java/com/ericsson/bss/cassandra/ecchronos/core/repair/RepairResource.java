@@ -16,7 +16,6 @@ package com.ericsson.bss.cassandra.ecchronos.core.repair;
 
 import java.util.Objects;
 
-import static com.google.common.base.Preconditions.checkNotNull;
 
 /**
  * A lock resource for repair.
@@ -52,7 +51,7 @@ public class RepairResource
     public RepairResource(final String dataCenter, final String resourceName, final int maxSlots)
     {
         myDataCenter = dataCenter;
-        myResourceName = checkNotNull(resourceName);
+        myResourceName = Objects.requireNonNull(resourceName);
         myMaxSlots = maxSlots;
     }
 

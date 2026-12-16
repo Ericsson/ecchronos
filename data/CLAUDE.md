@@ -19,7 +19,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 | `core-agent` | `RepairHistory`, `RepairHistoryProvider` interfaces |
 | `utils-agent` | `RepairStatus`, `NodeStatus` |
 | Cassandra Java Driver | CQL session, query builder |
-| Guava | `Preconditions`, `Functions` |
 
 ## Build Commands
 

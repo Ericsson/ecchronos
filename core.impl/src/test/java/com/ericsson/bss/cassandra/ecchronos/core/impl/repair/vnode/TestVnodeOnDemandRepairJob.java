@@ -15,6 +15,7 @@
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.vnode;
 
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.scheduler.TaskExecutionResult;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.locks.RepairLockType;
@@ -30,7 +31,6 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.RepairHistory;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.collect.ImmutableSet;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -245,8 +245,8 @@ public class TestVnodeOnDemandRepairJob
     private VnodeOnDemandRepairJob createSingleRangeJob(final int retryAttempts, final long retryBackoffMs)
     {
         LongTokenRange range1 = new LongTokenRange(1, 2);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRangeToReplicas = new HashMap<>();
-        tokenRangeToReplicas.put(range1, ImmutableSet.of(mockReplica1, mockReplica2, mockReplica3));
+        Map<LongTokenRange, Set<DriverNode>> tokenRangeToReplicas = new HashMap<>();
+        tokenRangeToReplicas.put(range1, OrderedCollections.setOf(mockReplica1, mockReplica2, mockReplica3));
 
         when(myOngoingJob.getTokens()).thenReturn(tokenRangeToReplicas);
         when(myOngoingJob.getRepairedTokens()).thenReturn(new HashSet<>());
@@ -283,11 +283,11 @@ public class TestVnodeOnDemandRepairJob
     {
         LongTokenRange range1 = new LongTokenRange(1, 2);
         LongTokenRange range2 = new LongTokenRange(1, 3);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRangeToReplicas = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenRangeToReplicas = new HashMap<>();
         tokenRangeToReplicas.put(range1,
-                ImmutableSet.of(mockReplica1, mockReplica2, mockReplica3));
+                OrderedCollections.setOf(mockReplica1, mockReplica2, mockReplica3));
         tokenRangeToReplicas.put(range2,
-                ImmutableSet.of(mockReplica1, mockReplica2));
+                OrderedCollections.setOf(mockReplica1, mockReplica2));
 
         Set<LongTokenRange> repairedTokens = new HashSet<>();
         if (repairedTokenPercentage >= 50)
@@ -316,11 +316,11 @@ public class TestVnodeOnDemandRepairJob
     {
         LongTokenRange range1 = new LongTokenRange(1, 2);
         LongTokenRange range2 = new LongTokenRange(1, 3);
-        Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRangeToReplicas = new HashMap<>();
+        Map<LongTokenRange, Set<DriverNode>> tokenRangeToReplicas = new HashMap<>();
         tokenRangeToReplicas.put(range1,
-                ImmutableSet.of(mockReplica1, mockReplica2, mockReplica3));
+                OrderedCollections.setOf(mockReplica1, mockReplica2, mockReplica3));
         tokenRangeToReplicas.put(range2,
-                ImmutableSet.of(mockReplica1, mockReplica2));
+                OrderedCollections.setOf(mockReplica1, mockReplica2));
         when(myOngoingJob.getTokens()).thenReturn(tokenRangeToReplicas);
 
         Set<LongTokenRange> repairedTokens = new HashSet<>();

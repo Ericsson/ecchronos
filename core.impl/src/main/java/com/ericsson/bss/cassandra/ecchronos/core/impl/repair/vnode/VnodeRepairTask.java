@@ -28,12 +28,12 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.data.repairhistory.RepairHistoryService;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.ScheduledJobException;
-import com.google.common.annotations.VisibleForTesting;
-import com.google.common.base.Preconditions;
-import com.google.common.collect.Sets;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.LinkedHashSet;
+import java.util.Objects;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -78,8 +78,8 @@ public class VnodeRepairTask extends RepairTask
             final UUID jobId)
     {
         super(currentNode.getHostId(), jmxProxyFactory, tableReference, repairConfiguration, tableRepairMetrics, jmxProxyFactory.getMaxWaitTimeInMinutes());
-        myTokenRanges = Preconditions.checkNotNull(tokenRanges, "Token ranges must be set");
-        myReplicas = Preconditions.checkNotNull(replicas, "Replicas must be set");
+        myTokenRanges = Objects.requireNonNull(tokenRanges, "Token ranges must be set");
+        myReplicas = Objects.requireNonNull(replicas, "Replicas must be set");
         for (LongTokenRange range : myTokenRanges)
         {
             myRepairSessions.put(range, repairHistory.newSession(currentNode, tableReference, jobId, range,
@@ -113,8 +113,10 @@ public class VnodeRepairTask extends RepairTask
     @Override
     protected final void verifyRepair(final DistributedJmxProxy proxy) throws ScheduledJobException
     {
-        Set<LongTokenRange> completedRanges = Sets.union(getFailedRanges(), getSuccessfulRanges());
-        Set<LongTokenRange> unknownRanges = Sets.difference(myTokenRanges, completedRanges);
+        Set<LongTokenRange> completedRanges = new HashSet<>(getFailedRanges());
+        completedRanges.addAll(getSuccessfulRanges());
+        Set<LongTokenRange> unknownRanges = new LinkedHashSet<>(myTokenRanges);
+        unknownRanges.removeAll(completedRanges);
         if (!unknownRanges.isEmpty())
         {
             LOG.debug("Unknown ranges: {}", unknownRanges);
@@ -195,7 +197,7 @@ public class VnodeRepairTask extends RepairTask
     @VisibleForTesting
     public final Set<LongTokenRange> getTokenRanges()
     {
-        return Sets.newLinkedHashSet(myTokenRanges);
+        return new LinkedHashSet<>(myTokenRanges);
     }
 
     /**
@@ -206,7 +208,7 @@ public class VnodeRepairTask extends RepairTask
     @VisibleForTesting
     public final Set<DriverNode> getReplicas()
     {
-        return Sets.newHashSet(myReplicas);
+        return new HashSet<>(myReplicas);
     }
 }
 

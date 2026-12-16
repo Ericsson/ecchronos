@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.incremental;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.metrics.CassandraMetrics;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.repair.RepairTask;
@@ -28,7 +29,6 @@ import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairParallelism
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.TransientRepairException;
-import com.google.common.collect.ImmutableSet;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -96,7 +96,7 @@ public class TestIncrementalRepairTask
     @Test
     public void testHistoryAwareTaskCreatesSession()
     {
-        Set<DriverNode> participants = ImmutableSet.of(mock(DriverNode.class));
+        Set<DriverNode> participants = OrderedCollections.setOf(mock(DriverNode.class));
 
         IncrementalRepairTask task = new IncrementalRepairTask(
                 myNodeId, myJmxProxyFactory, myTableReference, myRepairConfiguration, myTableRepairMetrics,
@@ -110,7 +110,7 @@ public class TestIncrementalRepairTask
     @Test
     public void testOnExecuteStartsSessionAndOnFinishFinishesSession() throws Exception
     {
-        Set<DriverNode> participants = ImmutableSet.of(mock(DriverNode.class));
+        Set<DriverNode> participants = OrderedCollections.setOf(mock(DriverNode.class));
         IncrementalRepairTask task = new IncrementalRepairTask(
                 myNodeId, myJmxProxyFactory, myTableReference, myRepairConfiguration, myTableRepairMetrics,
                 myRepairHistory, myHistoryNode, myJobId, participants, null);
@@ -324,7 +324,7 @@ public class TestIncrementalRepairTask
 
     private IncrementalRepairTask newTaskWithMetrics()
     {
-        Set<DriverNode> participants = ImmutableSet.of(mock(DriverNode.class));
+        Set<DriverNode> participants = OrderedCollections.setOf(mock(DriverNode.class));
         return new IncrementalRepairTask(
                 myNodeId, myJmxProxyFactory, myTableReference, myRepairConfiguration, myTableRepairMetrics,
                 myRepairHistory, myHistoryNode, myJobId, participants, myCassandraMetrics);

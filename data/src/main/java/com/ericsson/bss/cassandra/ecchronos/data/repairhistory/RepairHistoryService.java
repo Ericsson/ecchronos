@@ -37,11 +37,11 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.history.SessionState;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.annotations.VisibleForTesting;
-import com.google.common.base.Function;
-import com.google.common.base.Preconditions;
-import com.google.common.base.Predicate;
-import com.google.common.collect.AbstractIterator;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.AbstractIterator;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -125,7 +125,7 @@ public final class RepairHistoryService implements RepairHistory, RepairHistoryP
         myLookbackTimeInMs = lookbackTimeInMs;
         myReplicationState = replicationState;
         myNodeResolver = nodeResolver;
-        myCqlSession = Preconditions.checkNotNull(cqlSession, "CqlSession cannot be null");
+        myCqlSession = Objects.requireNonNull(cqlSession, "CqlSession cannot be null");
         myCreateStatement = myCqlSession
                 .prepare(QueryBuilder.insertInto(KEYSPACE_NAME, TABLE_NAME)
                         .value(COLUMN_TABLE_ID, bindMarker())
@@ -428,8 +428,10 @@ public final class RepairHistoryService implements RepairHistory, RepairHistoryP
             final RepairType repairType)
     {
         DriverNode driverNode = myNodeResolver.fromUUID(node.getHostId()).orElseThrow(IllegalStateException::new);
-        Preconditions.checkArgument(participants.contains(driverNode),
-                "Current node must be part of repair");
+        if (!participants.contains(driverNode))
+        {
+            throw new IllegalArgumentException("Current node must be part of repair");
+        }
 
         return new RepairSessionImpl(tableReference.getId(), driverNode.getId(), jobId, range, participants, repairType);
     }
@@ -592,7 +594,7 @@ public final class RepairHistoryService implements RepairHistory, RepairHistoryP
                 if (validateFields(row))
                 {
                     RepairEntry repairEntry = buildFrom(row);
-                    if (repairEntry != null && predicate.apply(repairEntry))
+                    if (repairEntry != null && predicate.test(repairEntry))
                     {
                         return repairEntry;
                     }
@@ -698,8 +700,10 @@ public final class RepairHistoryService implements RepairHistory, RepairHistoryP
         @Override
         public void finish(final RepairStatus repairStatus)
         {
-            Preconditions.checkArgument(!RepairStatus.STARTED.equals(repairStatus),
-                    "Repair status must change from started");
+            if (RepairStatus.STARTED.equals(repairStatus))
+            {
+                throw new IllegalArgumentException("Repair status must change from started");
+            }
             transitionTo(SessionState.DONE);
             String rangeBegin = Long.toString(myRange.start);
             String rangeEnd = Long.toString(myRange.end);
@@ -785,8 +789,10 @@ public final class RepairHistoryService implements RepairHistory, RepairHistoryP
         private void transitionTo(final SessionState newState)
         {
             SessionState currentState = mySessionState.get();
-            Preconditions.checkState(currentState.canTransition(newState),
-                    "Cannot transition from " + currentState + " to " + newState);
+            if (!currentState.canTransition(newState))
+            {
+                throw new IllegalStateException("Cannot transition from " + currentState + " to " + newState);
+            }
 
             if (!mySessionState.compareAndSet(currentState, newState))
             {

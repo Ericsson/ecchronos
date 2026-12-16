@@ -14,11 +14,11 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.jmx;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.concurrent.NamedThreadFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.jmx.http.NotificationListenerResponse;
 import com.ericsson.bss.cassandra.ecchronos.connection.CertificateHandler;
 import com.ericsson.bss.cassandra.ecchronos.connection.DistributedNativeConnectionProvider;
 import com.ericsson.bss.cassandra.ecchronos.data.iptranslator.IpTranslator;
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,7 +60,7 @@ public class JolokiaNotificationController implements Closeable
 
     private final ScheduledExecutorService myNotificationExecutor = Executors.newScheduledThreadPool(
             NOTIFICATION_THREAD_POOL_SIZE,
-            new ThreadFactoryBuilder().setNameFormat("NotificationRefresher-%d").build());
+            new NamedThreadFactory("NotificationRefresher-%d"));
 
     private final Map<UUID, Map<String, NotificationListener>> myNodeListenersMap = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, ScheduledFuture<?>>> myNotificationMonitors = new ConcurrentHashMap<>();

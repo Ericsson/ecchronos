@@ -14,6 +14,7 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.locks;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -21,9 +22,8 @@ import static org.mockito.Mockito.when;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.RepairResource;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicaRepairGroup;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableSet;
 
+import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -51,8 +51,8 @@ public class TestRepairLockTypeResources
         myNodeIdC = UUID.randomUUID();
         // Two replicas in DC1 and one in DC2, so the datacenter and node dimensions can not be confused.
         myGroup = new ReplicaRepairGroup(
-                ImmutableSet.of(mockNode("DC1", myNodeIdA), mockNode("DC1", myNodeIdB), mockNode("DC2", myNodeIdC)),
-                ImmutableList.of(), 0L);
+                OrderedCollections.setOf(mockNode("DC1", myNodeIdA), mockNode("DC1", myNodeIdB), mockNode("DC2", myNodeIdC)),
+                List.of(), 0L);
     }
 
     private static DriverNode mockNode(final String dataCenter, final UUID id)
@@ -143,7 +143,7 @@ public class TestRepairLockTypeResources
     public void testSingleDataCenterGroupProducesOneDataCenterResource()
     {
         ReplicaRepairGroup singleDcGroup = new ReplicaRepairGroup(
-                ImmutableSet.of(mockNode("DC1", myNodeIdA), mockNode("DC1", myNodeIdB)), ImmutableList.of(), 0L);
+                OrderedCollections.setOf(mockNode("DC1", myNodeIdA), mockNode("DC1", myNodeIdB)), List.of(), 0L);
 
         assertThat(RepairLockType.DATACENTER.getLockFactory().getRepairResources(singleDcGroup))
                 .containsExactly(new RepairResource("DC1", "DC1"));

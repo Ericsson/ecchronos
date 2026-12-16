@@ -14,9 +14,9 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.state;
 
+import java.util.List;
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.OrderedCollections;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableSet;
 import org.junit.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,7 +33,7 @@ public class TestReplicaRepairGroup
         DriverNode node4 = mockNode("DC1");
         LongTokenRange range = new LongTokenRange(1, 2);
 
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(ImmutableSet.of(node1, node2, node3, node4), ImmutableList.of(range), System.currentTimeMillis());
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(OrderedCollections.setOf(node1, node2, node3, node4), List.of(range), System.currentTimeMillis());
 
         assertThat(replicaRepairGroup.getDataCenters()).containsExactlyInAnyOrder("DC1", "DC2", "DC3");
         assertThat(replicaRepairGroup.replicas()).containsExactlyInAnyOrder(node1, node2, node3, node4);
@@ -50,7 +50,7 @@ public class TestReplicaRepairGroup
         LongTokenRange range2 = new LongTokenRange(3, 4);
         LongTokenRange range3 = new LongTokenRange(5, 6);
 
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(ImmutableSet.of(node1, node2, node3), ImmutableList.of(
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(OrderedCollections.setOf(node1, node2, node3), List.of(
                 range1, range2, range3), System.currentTimeMillis());
 
         assertThat(replicaRepairGroup.getDataCenters()).containsExactlyInAnyOrder("DC1");

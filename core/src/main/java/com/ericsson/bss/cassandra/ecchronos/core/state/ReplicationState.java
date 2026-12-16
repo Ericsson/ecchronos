@@ -17,9 +17,9 @@ package com.ericsson.bss.cassandra.ecchronos.core.state;
 import com.datastax.oss.driver.api.core.metadata.Node;
 import com.ericsson.bss.cassandra.ecchronos.core.metadata.DriverNode;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
+import java.util.Set;
 import java.util.Map;
 
-import com.google.common.collect.ImmutableSet;
 
 /**
  * Replication state interface used to retrieve mappings between token range to responsible nodes.
@@ -37,7 +37,7 @@ public interface ReplicationState
      * @param currentNode The current node used as reference.
      * @return The responsible nodes or null if either the token range does not exist or is intersecting two ranges.
      */
-    ImmutableSet<DriverNode> getNodes(TableReference tableReference, LongTokenRange tokenRange, Node currentNode);
+    Set<DriverNode> getNodes(TableReference tableReference, LongTokenRange tokenRange, Node currentNode);
 
     /**
      * Get the nodes that are a replica for the provided table that have ranges in common with the local node.
@@ -46,7 +46,7 @@ public interface ReplicationState
      * @param currentNode The current node used as reference.
      * @return The replicas for the table
      */
-    ImmutableSet<DriverNode> getReplicas(TableReference tableReference, Node currentNode);
+    Set<DriverNode> getReplicas(TableReference tableReference, Node currentNode);
 
     /**
      * Get the nodes that are responsible for the provided token range, check clusterwide.
@@ -57,7 +57,7 @@ public interface ReplicationState
      * @param currentNode The current node used as reference.
      * @return The responsible nodes or null if either the token range does not exist or is intersecting two ranges.
      */
-    ImmutableSet<DriverNode> getNodesClusterWide(TableReference tableReference, LongTokenRange tokenRange, Node currentNode);
+    Set<DriverNode> getNodesClusterWide(TableReference tableReference, LongTokenRange tokenRange, Node currentNode);
 
     /**
      * Get a map of the current replication state for the provided table.
@@ -66,7 +66,7 @@ public interface ReplicationState
      * @param currentNode The current node used as reference.
      * @return The map consisting of token -&gt; responsible nodes.
      */
-    Map<LongTokenRange, ImmutableSet<DriverNode>> getTokenRangeToReplicas(TableReference tableReference, Node currentNode);
+    Map<LongTokenRange, Set<DriverNode>> getTokenRangeToReplicas(TableReference tableReference, Node currentNode);
 
     /**
      * Get all token ranges and their replicas for the provided table.
@@ -75,5 +75,5 @@ public interface ReplicationState
      * @param currentNode The current node used as reference.
      * @return The map consisting of token range -&gt; responsible nodes.
      */
-    Map<LongTokenRange, ImmutableSet<DriverNode>> getTokenRanges(TableReference tableReference, Node currentNode);
+    Map<LongTokenRange, Set<DriverNode>> getTokenRanges(TableReference tableReference, Node currentNode);
 }

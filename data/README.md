@@ -100,4 +100,3 @@ RepairHistoryData data = RepairHistoryData.newBuilder()
 | `core-agent` | `RepairHistory`, `RepairHistoryProvider` interfaces |
 | `utils-agent` | `RepairStatus`, `NodeStatus` enums |
 | Cassandra Java Driver | CQL sessions and query builder |
-| Guava | `Preconditions`, `Functions` |

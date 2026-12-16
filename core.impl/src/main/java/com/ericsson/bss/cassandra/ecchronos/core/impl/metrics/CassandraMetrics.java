@@ -14,15 +14,15 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.impl.metrics;
 
+import com.ericsson.bss.cassandra.ecchronos.utils.concurrent.NamedThreadFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.impl.logging.ThrottlingLogger;
 import com.ericsson.bss.cassandra.ecchronos.core.jmx.DistributedJmxProxy;
 import com.ericsson.bss.cassandra.ecchronos.core.jmx.DistributedJmxProxyFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.LoadingCache;
-import com.google.common.annotations.VisibleForTesting;
-import com.google.common.base.Preconditions;
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
+import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -100,16 +100,16 @@ public class CassandraMetrics implements Closeable
     public CassandraMetrics(final DistributedJmxProxyFactory jmxProxyFactory, final Duration refreshAfter,
             final Duration expireAfter, final Duration fetchTimeout)
     {
-        myJmxProxyFactory = Preconditions.checkNotNull(jmxProxyFactory, "JMX proxy factory must be set");
-        myFetchTimeoutMs = Preconditions.checkNotNull(fetchTimeout, "Fetch timeout must be set").toMillis();
+        myJmxProxyFactory = Objects.requireNonNull(jmxProxyFactory, "JMX proxy factory must be set");
+        myFetchTimeoutMs = Objects.requireNonNull(fetchTimeout, "Fetch timeout must be set").toMillis();
         myRefreshExecutor = Executors.newScheduledThreadPool(REFRESH_THREADS,
-                new ThreadFactoryBuilder().setNameFormat("CassandraMetricsRefresh-%d").setDaemon(true).build());
+                new NamedThreadFactory("CassandraMetricsRefresh-%d", true));
         myFetchExecutor = Executors.newCachedThreadPool(
-                new ThreadFactoryBuilder().setNameFormat("CassandraMetricsFetch-%d").setDaemon(true).build());
+                new NamedThreadFactory("CassandraMetricsFetch-%d", true));
         myCache = Caffeine.newBuilder()
                 .maximumSize(DEFAULT_CACHE_MAX_SIZE)
-                .refreshAfterWrite(Preconditions.checkNotNull(refreshAfter, "Refresh after must be set"))
-                .expireAfterAccess(Preconditions.checkNotNull(expireAfter, "Expire after must be set"))
+                .refreshAfterWrite(Objects.requireNonNull(refreshAfter, "Refresh after must be set"))
+                .expireAfterAccess(Objects.requireNonNull(expireAfter, "Expire after must be set"))
                 .executor(myRefreshExecutor)
                 .build(this::getMetrics);
     }

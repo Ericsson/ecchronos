@@ -14,7 +14,6 @@
  */
 package com.ericsson.bss.cassandra.ecchronos.core.state;
 
-import com.google.common.collect.ImmutableList;
 
 import java.util.List;
 
@@ -33,7 +32,7 @@ public final class RepairStateSnapshot
     private final boolean canRepair;
     private final long myLastCompletedAt;
     private final long myCreatedAt;
-    private final ImmutableList<ReplicaRepairGroup> myReplicaRepairGroup;
+    private final List<ReplicaRepairGroup> myReplicaRepairGroup;
     private final VnodeRepairStates myVnodeRepairStates;
     private final long myEstimatedRepairTime;
 
@@ -155,7 +154,7 @@ public final class RepairStateSnapshot
 
         private Long myLastCompletedAt;
         private long myCreatedAt = System.currentTimeMillis();
-        private ImmutableList<ReplicaRepairGroup> myReplicaRepairGroup;
+        private List<ReplicaRepairGroup> myReplicaRepairGroup;
         private VnodeRepairStates myVnodeRepairStates;
 
         /**
@@ -178,7 +177,7 @@ public final class RepairStateSnapshot
          */
         public Builder withReplicaRepairGroups(final List<ReplicaRepairGroup> replicaRepairGroup)
         {
-            myReplicaRepairGroup = ImmutableList.copyOf(replicaRepairGroup);
+            myReplicaRepairGroup = List.copyOf(replicaRepairGroup);
             return this;
         }
 

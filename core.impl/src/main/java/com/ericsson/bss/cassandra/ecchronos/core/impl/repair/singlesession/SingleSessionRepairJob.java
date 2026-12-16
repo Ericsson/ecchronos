@@ -35,9 +35,7 @@ import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairPolicy;
 import com.ericsson.bss.cassandra.ecchronos.fm.RepairFaultReporter;
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairType;
-import com.google.common.base.Preconditions;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableSet;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -82,14 +80,15 @@ public class SingleSessionRepairJob extends ScheduledRepairJob // CPD-OFF: the b
         super(builder.myConfiguration, builder.myNodeId, builder.myTableReference, builder.myJmxProxyFactory,
                 builder.myRepairConfiguration, builder.myRepairPolicies, builder.myTableRepairMetrics,
                 builder.myRepairLockType);
-        myNode = Preconditions.checkNotNull(builder.myNode, "Node must be set");
-        myReplicationState = Preconditions.checkNotNull(builder.myReplicationState, "Replication state must be set");
-        myRepairHistory = Preconditions.checkNotNull(builder.myRepairHistory, "Repair history must be set");
+        myNode = Objects.requireNonNull(builder.myNode, "Node must be set");
+        myReplicationState = Objects.requireNonNull(builder.myReplicationState, "Replication state must be set");
+        myRepairHistory = Objects.requireNonNull(builder.myRepairHistory, "Repair history must be set");
         myRepairHistoryProvider = builder.myRepairHistoryProvider;
         myRepairType = builder.myRepairConfiguration.getRepairType();
-        Preconditions.checkArgument(
-                myRepairType == RepairType.PRIMARY_RANGE || myRepairType == RepairType.ALL_REPLICATED_RANGES,
-                "Not a repair type of one session per node: %s", myRepairType);
+        if (!(myRepairType == RepairType.PRIMARY_RANGE || myRepairType == RepairType.ALL_REPLICATED_RANGES))
+        {
+            throw new IllegalArgumentException(String.format("Not a repair type of one session per node: %s", myRepairType));
+        }
         myAlarm = new SingleSessionRepairAlarm(builder.myFaultReporter, builder.myTableReference, builder.myNodeId,
                 builder.myRepairConfiguration, myRepairType);
         HistoryLookup lookup = lookupLastSuccessfulRun(builder.myTableReference,
@@ -159,8 +158,8 @@ public class SingleSessionRepairJob extends ScheduledRepairJob // CPD-OFF: the b
     @Override
     public Iterator<ScheduledTask> iterator()
     {
-        ImmutableSet<DriverNode> replicas = myReplicationState.getReplicas(getTableReference(), myNode);
-        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(replicas, ImmutableList.of(),
+        Set<DriverNode> replicas = myReplicationState.getReplicas(getTableReference(), myNode);
+        ReplicaRepairGroup replicaRepairGroup = new ReplicaRepairGroup(replicas, List.of(),
                 myLastSuccessfulRun);
         RepairGroup.Builder builder = RepairGroup.newBuilder()
                 .withTableReference(getTableReference())
@@ -493,7 +492,7 @@ public class SingleSessionRepairJob extends ScheduledRepairJob // CPD-OFF: the b
          */
         public SingleSessionRepairJob build()
         {
-            Preconditions.checkNotNull(myTableReference, "Table reference must be set");
+            Objects.requireNonNull(myTableReference, "Table reference must be set");
 
             return new SingleSessionRepairJob(this);
         }

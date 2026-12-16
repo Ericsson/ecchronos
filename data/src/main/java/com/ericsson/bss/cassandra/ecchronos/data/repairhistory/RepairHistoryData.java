@@ -15,8 +15,8 @@
 package com.ericsson.bss.cassandra.ecchronos.data.repairhistory;
 
 import com.ericsson.bss.cassandra.ecchronos.utils.enums.repair.RepairStatus;
-import com.google.common.base.Preconditions;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -404,13 +404,16 @@ public final class RepairHistoryData
          */
         public RepairHistoryData build()
         {
-            Preconditions.checkNotNull(myTableId, "Table ID cannot be null");
-            Preconditions.checkNotNull(myNodeId, "Node ID cannot be null");
-            Preconditions.checkNotNull(myRepairId, "Repair ID cannot be null");
-            Preconditions.checkNotNull(myStatus, "Status cannot be null");
-            Preconditions.checkNotNull(myStartedAt, "StartedAt cannot be null");
-            Preconditions.checkNotNull(myFinishedAt, "FinishedAt cannot be null");
-            Preconditions.checkArgument(myLookBackTimeInMs > 0, "LookBack time must be a positive number");
+            Objects.requireNonNull(myTableId, "Table ID cannot be null");
+            Objects.requireNonNull(myNodeId, "Node ID cannot be null");
+            Objects.requireNonNull(myRepairId, "Repair ID cannot be null");
+            Objects.requireNonNull(myStatus, "Status cannot be null");
+            Objects.requireNonNull(myStartedAt, "StartedAt cannot be null");
+            Objects.requireNonNull(myFinishedAt, "FinishedAt cannot be null");
+            if (myLookBackTimeInMs <= 0)
+            {
+                throw new IllegalArgumentException("LookBack time must be a positive number");
+            }
             return new RepairHistoryData(this);
         }
     }

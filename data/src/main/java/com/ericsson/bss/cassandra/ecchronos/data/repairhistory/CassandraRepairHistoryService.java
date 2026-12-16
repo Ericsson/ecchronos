@@ -26,9 +26,9 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.LongTokenRange;
 import com.ericsson.bss.cassandra.ecchronos.core.state.RepairEntry;
 import com.ericsson.bss.cassandra.ecchronos.core.state.RepairHistoryProvider;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableReference;
-import com.google.common.annotations.VisibleForTesting;
-import com.google.common.base.Predicate;
-import com.google.common.collect.AbstractIterator;
+import com.ericsson.bss.cassandra.ecchronos.utils.annotations.VisibleForTesting;
+import java.util.function.Predicate;
+import com.ericsson.bss.cassandra.ecchronos.utils.collections.AbstractIterator;
 import java.net.InetAddress;
 import java.time.Clock;
 import java.time.Instant;
@@ -167,7 +167,7 @@ public class CassandraRepairHistoryService implements RepairHistoryProvider
 
                 RepairEntry repairEntry = new RepairEntry(tokenRange, startedAt, finishedAt, nodes, status);
 
-                if (myPredicate.apply(repairEntry))
+                if (myPredicate.test(repairEntry))
                 {
                     return repairEntry;
                 }

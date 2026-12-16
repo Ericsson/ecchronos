@@ -32,6 +32,8 @@ import com.ericsson.bss.cassandra.ecchronos.core.repair.RepairLockFactory;
 import com.ericsson.bss.cassandra.ecchronos.core.repair.RepairResource;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.LockException;
 import com.ericsson.bss.cassandra.ecchronos.utils.exceptions.LockClientSaturationException;
+import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
@@ -45,7 +47,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
-import com.google.common.collect.Sets;
 
 @RunWith(MockitoJUnitRunner.class)
 public class TestRepairLockFactoryImpl
@@ -120,7 +121,7 @@ public class TestRepairLockFactoryImpl
                 .thenThrow(new LockClientSaturationException("client timeout"));
 
         assertThatExceptionOfType(LockClientSaturationException.class).isThrownBy(() ->
-                repairLockFactory.getLock(mockLockFactory, Sets.newHashSet(repairResource), metadata, priority,
+                repairLockFactory.getLock(mockLockFactory, new HashSet<>(Arrays.asList(repairResource)), metadata, priority,
                         UUID.randomUUID()));
     }
 
@@ -237,7 +238,7 @@ public class TestRepairLockFactoryImpl
         when(mockLockFactory.tryLock(eq("DC1"), eq(tableResource.getResourceName(1)), eq(priority), eq(metadata), any()))
                 .thenReturn(mockLock);
 
-        repairLockFactory.getLock(mockLockFactory, Sets.newHashSet(tableResource), metadata, priority, UUID.randomUUID());
+        repairLockFactory.getLock(mockLockFactory, new HashSet<>(Arrays.asList(tableResource)), metadata, priority, UUID.randomUUID());
 
         verify(mockLockFactory).tryLock(eq("DC1"), eq(tableResource.getResourceName(1)), eq(priority), eq(metadata), any());
         verify(mockLockFactory, never()).tryLock(eq("DC1"), eq(tableResource.getResourceName(2)), anyInt(), anyMap(), any());
@@ -257,18 +258,18 @@ public class TestRepairLockFactoryImpl
                 .thenReturn(mockLock);
 
         LockFactory.DistributedLock first = repairLockFactory.getLock(
-                mockLockFactory, Sets.newHashSet(tableResource), metadata, priority, UUID.randomUUID());
+                mockLockFactory, new HashSet<>(Arrays.asList(tableResource)), metadata, priority, UUID.randomUUID());
         assertThat(first).isNotNull();
 
         // Second acquisition on the single-slot resource must fail while the first is held.
         assertThatExceptionOfType(LockException.class)
                 .isThrownBy(() -> repairLockFactory.getLock(
-                        mockLockFactory, Sets.newHashSet(tableResource), metadata, priority, UUID.randomUUID()));
+                        mockLockFactory, new HashSet<>(Arrays.asList(tableResource)), metadata, priority, UUID.randomUUID()));
 
         // Releasing the first frees the single slot.
         first.close();
         LockFactory.DistributedLock second = repairLockFactory.getLock(
-                mockLockFactory, Sets.newHashSet(tableResource), metadata, priority, UUID.randomUUID());
+                mockLockFactory, new HashSet<>(Arrays.asList(tableResource)), metadata, priority, UUID.randomUUID());
         assertThat(second).isNotNull();
         second.close();
     }
@@ -288,14 +289,14 @@ public class TestRepairLockFactoryImpl
         }
 
         // All N slots can be acquired concurrently...
-        LockFactory.DistributedLock l1 = repairLockFactory.getLock(mockLockFactory, Sets.newHashSet(nodeResource), metadata, priority, UUID.randomUUID());
-        LockFactory.DistributedLock l2 = repairLockFactory.getLock(mockLockFactory, Sets.newHashSet(nodeResource), metadata, priority, UUID.randomUUID());
-        LockFactory.DistributedLock l3 = repairLockFactory.getLock(mockLockFactory, Sets.newHashSet(nodeResource), metadata, priority, UUID.randomUUID());
+        LockFactory.DistributedLock l1 = repairLockFactory.getLock(mockLockFactory, new HashSet<>(Arrays.asList(nodeResource)), metadata, priority, UUID.randomUUID());
+        LockFactory.DistributedLock l2 = repairLockFactory.getLock(mockLockFactory, new HashSet<>(Arrays.asList(nodeResource)), metadata, priority, UUID.randomUUID());
+        LockFactory.DistributedLock l3 = repairLockFactory.getLock(mockLockFactory, new HashSet<>(Arrays.asList(nodeResource)), metadata, priority, UUID.randomUUID());
 
         // ...the (N+1)th blocks.
         assertThatExceptionOfType(LockException.class)
                 .isThrownBy(() -> repairLockFactory.getLock(
-                        mockLockFactory, Sets.newHashSet(nodeResource), metadata, priority, UUID.randomUUID()));
+                        mockLockFactory, new HashSet<>(Arrays.asList(nodeResource)), metadata, priority, UUID.randomUUID()));
 
         l1.close();
         l2.close();
@@ -338,21 +339,21 @@ public class TestRepairLockFactoryImpl
 
         // Acquire all 3 slots
         LockFactory.DistributedLock lock1 = repairLockFactory.getLock(
-                mockLockFactory, Sets.newHashSet(repairResource), metadata, priority, UUID.randomUUID());
+                mockLockFactory, new HashSet<>(Arrays.asList(repairResource)), metadata, priority, UUID.randomUUID());
         LockFactory.DistributedLock lock2 = repairLockFactory.getLock(
-                mockLockFactory, Sets.newHashSet(repairResource), metadata, priority, UUID.randomUUID());
+                mockLockFactory, new HashSet<>(Arrays.asList(repairResource)), metadata, priority, UUID.randomUUID());
         LockFactory.DistributedLock lock3 = repairLockFactory.getLock(
-                mockLockFactory, Sets.newHashSet(repairResource), metadata, priority, UUID.randomUUID());
+                mockLockFactory, new HashSet<>(Arrays.asList(repairResource)), metadata, priority, UUID.randomUUID());
 
         // Fourth acquire fails - all local gates held
         assertThatExceptionOfType(LockException.class)
                 .isThrownBy(() -> repairLockFactory.getLock(
-                        mockLockFactory, Sets.newHashSet(repairResource), metadata, priority, UUID.randomUUID()));
+                        mockLockFactory, new HashSet<>(Arrays.asList(repairResource)), metadata, priority, UUID.randomUUID()));
 
         // Release one - next acquire succeeds
         lock1.close();
         LockFactory.DistributedLock lock4 = repairLockFactory.getLock(
-                mockLockFactory, Sets.newHashSet(repairResource), metadata, priority, UUID.randomUUID());
+                mockLockFactory, new HashSet<>(Arrays.asList(repairResource)), metadata, priority, UUID.randomUUID());
         assertThat(lock4).isNotNull();
 
         lock2.close();
@@ -376,12 +377,12 @@ public class TestRepairLockFactoryImpl
         // First attempt fails, gates released
         assertThatExceptionOfType(LockException.class)
                 .isThrownBy(() -> repairLockFactory.getLock(
-                        mockLockFactory, Sets.newHashSet(repairResource), metadata, priority, UUID.randomUUID()));
+                        mockLockFactory, new HashSet<>(Arrays.asList(repairResource)), metadata, priority, UUID.randomUUID()));
 
         // Second attempt also tries CAS (gates were released)
         assertThatExceptionOfType(LockException.class)
                 .isThrownBy(() -> repairLockFactory.getLock(
-                        mockLockFactory, Sets.newHashSet(repairResource), metadata, priority, UUID.randomUUID()));
+                        mockLockFactory, new HashSet<>(Arrays.asList(repairResource)), metadata, priority, UUID.randomUUID()));
 
         // 6 CAS attempts total (3 slots × 2 rounds)
         verify(mockLockFactory, times(6)).tryLock(anyString(), anyString(), anyInt(), anyMap(), any());
@@ -414,7 +415,7 @@ public class TestRepairLockFactoryImpl
         Thread t1 = new Thread(() -> {
             try
             {
-                repairLockFactory.getLock(mockLockFactory, Sets.newHashSet(shared), metadata, priority, UUID.randomUUID());
+                repairLockFactory.getLock(mockLockFactory, new HashSet<>(Arrays.asList(shared)), metadata, priority, UUID.randomUUID());
             }
             catch (Exception ignored) { }
         });
@@ -423,7 +424,7 @@ public class TestRepairLockFactoryImpl
             try
             {
                 t2Started.countDown();
-                repairLockFactory.getLock(mockLockFactory, Sets.newHashSet(shared), metadata, priority, UUID.randomUUID());
+                repairLockFactory.getLock(mockLockFactory, new HashSet<>(Arrays.asList(shared)), metadata, priority, UUID.randomUUID());
             }
             catch (Exception ignored) { }
             t2Acquired.countDown();
@@ -486,11 +487,11 @@ public class TestRepairLockFactoryImpl
         }
 
         Thread t1 = new Thread(() -> {
-            try { repairLockFactory.getLock(mockLockFactory, Sets.newHashSet(res1), metadata, priority, UUID.randomUUID()); }
+            try { repairLockFactory.getLock(mockLockFactory, new HashSet<>(Arrays.asList(res1)), metadata, priority, UUID.randomUUID()); }
             catch (Exception ignored) { }
         });
         Thread t2 = new Thread(() -> {
-            try { repairLockFactory.getLock(mockLockFactory, Sets.newHashSet(res2), metadata, priority, UUID.randomUUID()); }
+            try { repairLockFactory.getLock(mockLockFactory, new HashSet<>(Arrays.asList(res2)), metadata, priority, UUID.randomUUID()); }
             catch (Exception ignored) { }
         });
 
@@ -521,14 +522,14 @@ public class TestRepairLockFactoryImpl
         // First attempt fails
         assertThatExceptionOfType(LockException.class)
                 .isThrownBy(() -> repairLockFactory.getLock(
-                        mockLockFactory, Sets.newHashSet(resource), metadata, priority, UUID.randomUUID()));
+                        mockLockFactory, new HashSet<>(Arrays.asList(resource)), metadata, priority, UUID.randomUUID()));
 
         // Resource gate must be released - second attempt should not deadlock
         java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
         Thread t = new Thread(() -> {
             try
             {
-                repairLockFactory.getLock(mockLockFactory, Sets.newHashSet(resource), metadata, priority, UUID.randomUUID());
+                repairLockFactory.getLock(mockLockFactory, new HashSet<>(Arrays.asList(resource)), metadata, priority, UUID.randomUUID());
             }
             catch (LockException ignored) { }
             done.countDown();
@@ -544,7 +545,7 @@ public class TestRepairLockFactoryImpl
 
     private void verifyLocksAreTriedWhenGettingLock(RepairLockFactory repairLockFactory, int priority, Map<String, String> metadata, RepairResource... repairResources) throws LockException
     {
-        repairLockFactory.getLock(mockLockFactory, Sets.newHashSet(repairResources), metadata, priority, UUID.randomUUID());
+        repairLockFactory.getLock(mockLockFactory, new HashSet<>(Arrays.asList(repairResources)), metadata, priority, UUID.randomUUID());
 
         for (RepairResource repairResource : repairResources)
         {
@@ -560,7 +561,7 @@ public class TestRepairLockFactoryImpl
     private void verifyExceptionIsThrownWhenGettingLock(RepairLockFactory repairLockFactory, int priority, Map<String, String> metadata, Class exceptionType, RepairResource... repairResources)
     {
         assertThatExceptionOfType(exceptionType)
-                .isThrownBy(() -> repairLockFactory.getLock(mockLockFactory, Sets.newLinkedHashSet(Arrays.asList(repairResources)), metadata, priority, UUID.randomUUID()));
+                .isThrownBy(() -> repairLockFactory.getLock(mockLockFactory, new LinkedHashSet<>(Arrays.asList(repairResources)), metadata, priority, UUID.randomUUID()));
     }
 
     private void withUnsuccessfulCachedLock(RepairResource repairResource)

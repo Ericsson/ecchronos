@@ -30,11 +30,10 @@ import com.ericsson.bss.cassandra.ecchronos.core.state.RepairHistory;
 import com.ericsson.bss.cassandra.ecchronos.core.state.ReplicaRepairGroup;
 import com.ericsson.bss.cassandra.ecchronos.core.state.VnodeRepairState;
 import com.ericsson.bss.cassandra.ecchronos.core.table.TableRepairMetrics;
-import com.google.common.base.Preconditions;
-import com.google.common.collect.ImmutableSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -65,7 +64,7 @@ public final class VnodeOnDemandRepairJob extends OnDemandRepairJob
         super(builder.configuration, builder.jmxProxyFactory, builder.repairConfiguration,
                 builder.repairLockType, builder.onFinishedHook, builder.tableRepairMetrics, builder.ongoingJob,
                 builder.currentNode, builder.retryAttempts, builder.retryBackoffMs);
-        myRepairHistory = Preconditions.checkNotNull(builder.repairHistory,
+        myRepairHistory = Objects.requireNonNull(builder.repairHistory,
                 "Repair history must be set");
         myNode = builder.currentNode;
         myTotalTokens = getOngoingJob().getTokens().size();
@@ -90,34 +89,34 @@ public final class VnodeOnDemandRepairJob extends OnDemandRepairJob
         }
     }
 
-    private Map<ScheduledTask, TaskContext> createRepairTasks(final Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRanges,
+    private Map<ScheduledTask, TaskContext> createRepairTasks(final Map<LongTokenRange, Set<DriverNode>> tokenRanges,
                                                               final Set<LongTokenRange> repairedTokens,
                                                               final Node currentNode)
     {
-        Map<LongTokenRange, ImmutableSet<DriverNode>> remainingTokenRanges = filterRemainingTokenRanges(tokenRanges, repairedTokens);
+        Map<LongTokenRange, Set<DriverNode>> remainingTokenRanges = filterRemainingTokenRanges(tokenRanges, repairedTokens);
         List<VnodeRepairState> vnodeRepairStates = createVnodeRepairStates(remainingTokenRanges);
         List<ReplicaRepairGroup> repairGroups = generateRepairGroups(vnodeRepairStates);
 
         return mapRepairGroupsToTasks(repairGroups, currentNode);
     }
 
-    private Map<LongTokenRange, ImmutableSet<DriverNode>>
-            filterRemainingTokenRanges(final Map<LongTokenRange, ImmutableSet<DriverNode>> tokenRanges,
+    private Map<LongTokenRange, Set<DriverNode>>
+            filterRemainingTokenRanges(final Map<LongTokenRange, Set<DriverNode>> tokenRanges,
                                        final Set<LongTokenRange> repairedTokens)
     {
         if (repairedTokens.isEmpty())
         {
             return tokenRanges;
         }
-        Map<LongTokenRange, ImmutableSet<DriverNode>> remainingTokenRanges = new HashMap<>(tokenRanges);
+        Map<LongTokenRange, Set<DriverNode>> remainingTokenRanges = new HashMap<>(tokenRanges);
         repairedTokens.forEach(remainingTokenRanges::remove);
         return remainingTokenRanges;
     }
 
-    private List<VnodeRepairState> createVnodeRepairStates(final Map<LongTokenRange, ImmutableSet<DriverNode>> remainingTokenRanges)
+    private List<VnodeRepairState> createVnodeRepairStates(final Map<LongTokenRange, Set<DriverNode>> remainingTokenRanges)
     {
         List<VnodeRepairState> vnodeRepairStates = new ArrayList<>();
-        for (Map.Entry<LongTokenRange, ImmutableSet<DriverNode>> entry : remainingTokenRanges.entrySet())
+        for (Map.Entry<LongTokenRange, Set<DriverNode>> entry : remainingTokenRanges.entrySet())
         {
             vnodeRepairStates.add(new VnodeRepairState(entry.getKey(), entry.getValue(), -1));
         }

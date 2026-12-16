@@ -29,7 +29,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.datastax.oss.driver.api.core.data.UdtValue;
-import com.google.common.collect.ImmutableSet;
 
 /**
  * Represents an ongoing on-demand repair job, tracking its progress across token ranges.
@@ -52,7 +51,7 @@ public final class OngoingJob
     private final UUID myJobId;
     private final UUID myHostId;
     private final TableReference myTableReference;
-    private final Map<LongTokenRange, ImmutableSet<DriverNode>> myTokens;
+    private final Map<LongTokenRange, Set<DriverNode>> myTokens;
     private final Set<UdtValue> myRepairedTokens;
     private final OnDemandStatus myOnDemandStatus;
     private final ReplicationState myReplicationState;
@@ -181,7 +180,7 @@ public final class OngoingJob
      *
      * @return map of token ranges to their replica nodes.
      */
-    public Map<LongTokenRange, ImmutableSet<DriverNode>> getTokens()
+    public Map<LongTokenRange, Set<DriverNode>> getTokens()
     {
         return myTokens;
     }
@@ -213,7 +212,7 @@ public final class OngoingJob
             // additional repairs.
             return;
         }
-        Map<LongTokenRange, ImmutableSet<DriverNode>> allTokenRanges =
+        Map<LongTokenRange, Set<DriverNode>> allTokenRanges =
                 myReplicationState.getTokenRanges(myTableReference, myCurrentNode);
 
         Map<DriverNode, Set<LongTokenRange>> repairedRangesPerNode = new HashMap<>();
@@ -248,12 +247,12 @@ public final class OngoingJob
     }
 
     private void distributeTokenRanges(
-                                       final Map<LongTokenRange, ImmutableSet<DriverNode>> allTokenRanges,
+                                       final Map<LongTokenRange, Set<DriverNode>> allTokenRanges,
                                        final Map<DriverNode, Set<LongTokenRange>> repairedRangesPerNode,
                                        final Map<DriverNode, Set<LongTokenRange>> remainingRangesPerNode)
     {
 
-        for (Map.Entry<LongTokenRange, ImmutableSet<DriverNode>> range : allTokenRanges.entrySet())
+        for (Map.Entry<LongTokenRange, Set<DriverNode>> range : allTokenRanges.entrySet())
         {
             processTokenRange(range.getKey(),
                     range.getValue(),

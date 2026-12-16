@@ -17,7 +17,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 |---|---|
 | `utils-agent` | `ConnectionType` enum |
 | Cassandra Java Driver | `CqlSession`, `Node`, `SslEngineFactory`, `EndPoint` |
-| Guava | Collections utilities |
 | SLF4J | Logging |
 
 ## Build Commands

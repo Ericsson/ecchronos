@@ -15,7 +15,7 @@
 package com.ericsson.bss.cassandra.ecchronos.core.impl.repair.singlesession;
 
 import com.ericsson.bss.cassandra.ecchronos.core.repair.config.RepairConfiguration;
-import com.google.common.base.Preconditions;
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -57,7 +57,7 @@ public final class DataCenterSelector
      */
     public DataCenterSelector(final Random random)
     {
-        myRandom = Preconditions.checkNotNull(random, "Random must be set");
+        myRandom = Objects.requireNonNull(random, "Random must be set");
     }
 
     /**
@@ -78,7 +78,7 @@ public final class DataCenterSelector
         {
             return Optional.empty();
         }
-        Preconditions.checkNotNull(localDataCenter, "Local datacenter must be set");
+        Objects.requireNonNull(localDataCenter, "Local datacenter must be set");
         Set<String> selected = new TreeSet<>();
         selected.add(localDataCenter);
 
