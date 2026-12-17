@@ -189,8 +189,6 @@
 
     <dependencyManagement>
         <dependencies>
-            <!-- Override tomcat-embed-* to 11.0.24 to fix CVE-2026-53434. Remove once Spring Boot ships with a version that includes the fix. -->
-
             <!-- Used by testcontainers-cassandra, steped due to CVE-2024-25710 -->
             <dependency>
                 <groupId>org.apache.commons</groupId>
