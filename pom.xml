@@ -136,7 +136,7 @@
         <io.netty.version>4.1.142.Final</io.netty.version>
 
         <!-- Tests -->
-        <awaitility.version>4.4.0</awaitility.version>
+        <awaitility.version>4.4.1</awaitility.version>
         <mockito.core.version>5.25.0</mockito.core.version>
         <assertj.version>3.27.7</assertj.version>
         <junit.junit.version>4.13.2</junit.junit.version>
