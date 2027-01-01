@@ -120,7 +120,7 @@ jobs:
       # Testcontainers' DockerComposeContainer runs the standalone "docker-compose" binary, which the runner image
       # does not provide (it only has the "docker compose" plugin).
       - name: Set up Docker Compose
-        uses: KengoTODA/actions-setup-docker-compose@b09fb2b902df45b91982bc46858188f2a714ee5f # v1.2.11
+        uses: KengoTODA/actions-setup-docker-compose@e6598093cda6a2d7bf0e8a4b5a614d0fc64282a0 # v1.2.12
         with:
           version: '2.31.0'
 
